@@ -107,7 +107,13 @@ func pathToContractFilePaths(path string, extensions []string) ([]string, error)
 
 func requireContractsFolder(folder string) error {
 	cleanFolder := filepath.Clean(folder)
-	if filepath.Base(cleanFolder) == contractsFolderName {
+
+	absoluteFolder, err := filepath.Abs(cleanFolder)
+	if err != nil {
+		return fmt.Errorf("resolve contract folder %q: %w", folder, err)
+	}
+
+	if filepath.Base(absoluteFolder) == contractsFolderName {
 		return nil
 	}
 

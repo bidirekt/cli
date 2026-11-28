@@ -84,6 +84,11 @@ nothing deployed in $PRODUCTION to compare with"
   assert_success
 }
 
+@test "publish todo_api v4 from its contracts folder and a file outside it: the file reads the folder's schemas" {
+  run bidirekt publish ./api/contracts ./api/todo_lists.yaml --participant "$API" --version v4
+  assert_success
+}
+
 @test "validate a contracts folder with a typo: the report names the file by the folder and its path inside it" {
   run bidirekt validate ./typo/contracts --participant "$API" --environment "$PRODUCTION"
   assert_failure

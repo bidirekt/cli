@@ -75,6 +75,32 @@ func TestToContractFiles(t *testing.T) {
 		}, files)
 	})
 
+	t.Run("the contracts folder passed as . from inside it is read", func(t *testing.T) {
+		t.Chdir(t.TempDir())
+		writeFiles(t, map[string]string{"contracts/rest/pets.yaml": "# pets\n"})
+		t.Chdir("contracts")
+
+		files, err := contractfiles.ToContractFiles([]string{"."}, nil)
+
+		require.NoError(t, err)
+		assert.Equal(t, []contractfiles.ContractFile{
+			{Source: "rest/pets.yaml", Content: "# pets\n"},
+		}, files)
+	})
+
+	t.Run("the contracts folder passed as .. from its subfolder is read", func(t *testing.T) {
+		t.Chdir(t.TempDir())
+		writeFiles(t, map[string]string{"contracts/rest/pets.yaml": "# pets\n"})
+		t.Chdir("contracts/rest")
+
+		files, err := contractfiles.ToContractFiles([]string{".."}, nil)
+
+		require.NoError(t, err)
+		assert.Equal(t, []contractfiles.ContractFile{
+			{Source: "../rest/pets.yaml", Content: "# pets\n"},
+		}, files)
+	})
+
 	t.Run("the contracts folder and a file outside it are read together", func(t *testing.T) {
 		t.Chdir(t.TempDir())
 		writeFiles(t, map[string]string{
@@ -253,6 +279,17 @@ func TestToContractFilesFails(t *testing.T) {
 		files, err := contractfiles.ToContractFiles([]string{"./api/contracts/rest"}, nil)
 
 		require.EqualError(t, err, "api/contracts/rest/ is inside the contracts folder: pass api/contracts/ instead")
+		assert.Nil(t, files)
+	})
+
+	t.Run("a subfolder of the contracts folder passed as . fails naming it as typed, the hint never above the typed parts", func(t *testing.T) {
+		t.Chdir(t.TempDir())
+		writeFiles(t, map[string]string{"contracts/rest/pets.yaml": "# pets\n"})
+		t.Chdir("contracts/rest")
+
+		files, err := contractfiles.ToContractFiles([]string{"."}, nil)
+
+		require.EqualError(t, err, "./ is not the contracts folder: pass its files by name, or move them to contracts/")
 		assert.Nil(t, files)
 	})
 
