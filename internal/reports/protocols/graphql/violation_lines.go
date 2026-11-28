@@ -26,6 +26,11 @@ func (this Plugin) ViolationLine(violation reports.Violation) (headline, explana
 			return fmt.Sprintf(`"arguments" must name a non-nullable schema%s: %s is nullable`, argumentsAt, details["schema"]), "", true
 		}
 		return "", "", false
+	case "schema.typename_not_allowed":
+		return `"__typename" is only allowed in GraphQL contracts` + reports.At(reports.Location(violation.Path, "properties;__typename")), "", true
+	case "schema.typename_not_enum":
+		return fmt.Sprintf(`"__typename" must be an enum schema%s: it is %s`, reports.At(reports.Location(violation.Path, "properties;__typename")), details["type"]),
+			`list the type names it reads in "members"`, true
 	case "schema.scalar_without_name":
 		return "scalar schema without name" + pathAt, "", true
 	case "returns.required":
