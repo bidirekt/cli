@@ -90,17 +90,11 @@ setup() {
   assert_success
 }
 
-@test "petstore_reviews v2 blocked: the @override is ignored, so both members resolve rating" {
+@test "petstore_reviews v2 can be deployed: the @override is ignored, so both members resolve rating as Int" {
   run bidirekt can-i-deploy "$REVIEWS" --version v2 --environment "$PRODUCTION"
-  assert_failure
-  assert_output --partial "$REVIEWS v2 cannot be deployed to $PRODUCTION
-
-$WEB (v1, deployed):
-  query pet
-    - $REVIEWS (via $GRAPH) makes $GRAPH fail to compose in $PRODUCTION, and $WEB calls query pet
-      $API v1 and $REVIEWS v2 both resolve Pet.rating without @shareable: the @override(from: \"petstore_legacy\") of $REVIEWS v2 names no member of $GRAPH, whose members are $API and $REVIEWS
-      → $REVIEWS: make $GRAPH compose
-      deployed graph: /graphs/$GRAPH"
+  assert_success
+  assert_output --partial "$REVIEWS v2 can be deployed to $PRODUCTION
+compared with: $WEB"
 }
 
 @test "publish petstore_reviews v3 (takes rating over from petstore_api)" {

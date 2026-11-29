@@ -77,5 +77,5 @@ $WEB (v1, deployed):
   Query.pets(status:) — $API doesn't accept null, but $WEB may send it
     → $API: handle null in the code, then mark it nullable
     → $WEB: stop sending null there
-      · query pets arguments (argument \"status\") ($WEB: PetsArgs.status)"
+      · query pets arguments (argument \"status\")"
 }

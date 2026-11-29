@@ -39,7 +39,7 @@ setup() {
   assert_success
 }
 
-@test "publish petstore_api v1 (Money without @shareable)" {
+@test "publish petstore_api v1 (Money.amount as Int!)" {
   run bidirekt publish ./graph.yaml ./api_v1.graphqls --participant "$API" --version v1
   assert_success
 }
@@ -76,7 +76,7 @@ $GRAPH ($API v1, deployed):
   assert_success
 }
 
-@test "publish petstore_orders v1 (Money with @shareable)" {
+@test "publish petstore_orders v1 (Money.amount as String!)" {
   run bidirekt publish ./graph.yaml ./orders_v1.graphqls --participant "$ORDERS" --version v1
   assert_success
 }
@@ -89,7 +89,7 @@ $GRAPH ($API v1, deployed):
 $WEB (v1, deployed):
   query pet
     - $ORDERS (via $GRAPH) makes $GRAPH fail to compose in $PRODUCTION, and $WEB calls query pet
-      $API v1 and $ORDERS v1 both resolve Money.amount without @shareable
+      $API v1 resolves Money.amount as Int!, but $ORDERS v1 as String!
       → $ORDERS: make $GRAPH compose
       deployed graph: /graphs/$GRAPH"
 }

@@ -8,5 +8,5 @@ type Pet @key(fields: "id") {
   id: ID!
   name: String!
   age: Int
-  reviews: [String!]!
+  reviews: [Int!]!
 }

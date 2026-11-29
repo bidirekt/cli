@@ -1,0 +1,16 @@
+extend schema @link(url: "https://specs.apollo.dev/federation/v2.8", import: ["@key", "@context", "@fromContext"])
+
+type Query {
+  review(id: ID!): Review
+}
+
+type Review @context(name: "review") {
+  id: ID!
+  body: String!
+  pet: Pet
+}
+
+type Pet @key(fields: "id") {
+  id: ID!
+  greeting(name: String @fromContext(field: "$review { body }")): String
+}

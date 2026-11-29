@@ -114,15 +114,17 @@ func counterpartHeader(name, checkedParticipant string, result CanIDeployResult)
 	return name
 }
 
-// The broker sends "candidate" in place of the version of a candidate that has none, the one validate checks.
-const candidateLabel = "candidate"
-
+// The broker sends an empty version for the candidate validate checks, which has none.
 func memberLabel(member, version, checkedParticipant string) string {
-	if member != checkedParticipant || version == candidateLabel {
+	if version == "" {
+		return member + " (local candidate)"
+	}
+
+	if member != checkedParticipant {
 		return member + " " + version
 	}
 
-	return member + " " + version + " " + candidateLabel
+	return member + " " + version + " candidate"
 }
 
 func writeTrees(report *strings.Builder, counterpart Counterpart, trees map[string]json.RawMessage, modules []Module) error {
