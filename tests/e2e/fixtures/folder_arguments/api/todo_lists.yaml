@@ -1,0 +1,6 @@
+provides:
+  rest:
+    "/todo-lists/*/todos":
+      get:
+        responses:
+          "200": Todos
