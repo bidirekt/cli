@@ -77,7 +77,7 @@ $WEB (v1, deployed):
   Query.pet(id:) — $API expects it as String, but $WEB sends ID
     → $API: accept ID
     → $WEB: send String there
-      · query pet arguments (argument \"id\") ($WEB: PetArgs.id)"
+      · query pet arguments (argument \"id\")"
 }
 
 @test "validate api_v2.graphqls: the same break" {
@@ -89,7 +89,7 @@ $WEB (v1, deployed):
   Query.pet(id:) — $API expects it as String, but $WEB sends ID
     → $API: accept ID
     → $WEB: send String there
-      · query pet arguments (argument \"id\") ($WEB: PetArgs.id)"
+      · query pet arguments (argument \"id\")"
 }
 
 @test "record petstore_api v2 deployed to production anyway" {

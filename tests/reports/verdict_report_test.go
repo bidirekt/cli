@@ -126,30 +126,30 @@ func TestFormatNotDeployableReportMarksTheMemberThatIsTheCheckedParticipantAsThe
 	results := map[string]reports.CanIDeployResult{
 		"petstore_graph": {
 			Deployable: false,
-			Members:    map[string]string{"petstore_reviews": "v1", "petstore_api": "v2"},
+			Members:    map[string]string{"petstore_reviews": "v1", "petstore_api": "1.2.0"},
 			Trees: map[string]json.RawMessage{
 				"topics": json.RawMessage(`{"pet_events":[{"reason":"topic_not_found","role":"consumer"}]}`),
 			},
 		},
 	}
 
-	report, err := reports.FormatNotDeployableReport(paint.For(&bytes.Buffer{}), "petstore_api v2", "petstore_api", "production", results, []reports.Module{
+	report, err := reports.FormatNotDeployableReport(paint.For(&bytes.Buffer{}), "petstore_api 1.2.0", "petstore_api", "production", results, []reports.Module{
 		{Report: echoProtocol{reportKey: "topics"}},
 	})
 
 	require.NoError(t, err)
-	assert.Equal(t, `petstore_api v2 cannot be deployed to production
+	assert.Equal(t, `petstore_api 1.2.0 cannot be deployed to production
 
-petstore_graph (petstore_api v2 candidate + petstore_reviews v1, deployed):
+petstore_graph (petstore_api 1.2.0 candidate + petstore_reviews v1, deployed):
   topics of petstore_graph, checked for petstore_api in production: {"pet_events":[{"reason":"topic_not_found","role":"consumer"}]}
 `, report)
 }
 
-func TestFormatNotDeployableReportMarksACandidateWithoutAVersionOnce(t *testing.T) {
+func TestFormatNotDeployableReportLabelsTheCandidateWithoutAVersionAsTheLocalCandidate(t *testing.T) {
 	results := map[string]reports.CanIDeployResult{
 		"petstore_graph": {
 			Deployable: false,
-			Members:    map[string]string{"petstore_reviews": "v1", "petstore_api": "candidate"},
+			Members:    map[string]string{"petstore_reviews": "v1", "petstore_api": ""},
 			Trees: map[string]json.RawMessage{
 				"topics": json.RawMessage(`{"pet_events":[{"reason":"topic_not_found","role":"consumer"}]}`),
 			},
@@ -163,7 +163,30 @@ func TestFormatNotDeployableReportMarksACandidateWithoutAVersionOnce(t *testing.
 	require.NoError(t, err)
 	assert.Equal(t, `petstore_api local contract cannot be deployed to production
 
-petstore_graph (petstore_api candidate + petstore_reviews v1, deployed):
+petstore_graph (petstore_api (local candidate) + petstore_reviews v1, deployed):
+  topics of petstore_graph, checked for petstore_api in production: {"pet_events":[{"reason":"topic_not_found","role":"consumer"}]}
+`, report)
+}
+
+func TestFormatNotDeployableReportNamesTheVersionCandidateOfADeployedMemberThatIsNotTheCheckedParticipant(t *testing.T) {
+	results := map[string]reports.CanIDeployResult{
+		"petstore_graph": {
+			Deployable: false,
+			Members:    map[string]string{"petstore_reviews": "candidate", "petstore_api": ""},
+			Trees: map[string]json.RawMessage{
+				"topics": json.RawMessage(`{"pet_events":[{"reason":"topic_not_found","role":"consumer"}]}`),
+			},
+		},
+	}
+
+	report, err := reports.FormatNotDeployableReport(paint.For(&bytes.Buffer{}), "petstore_api local contract", "petstore_api", "production", results, []reports.Module{
+		{Report: echoProtocol{reportKey: "topics"}},
+	})
+
+	require.NoError(t, err)
+	assert.Equal(t, `petstore_api local contract cannot be deployed to production
+
+petstore_graph (petstore_api (local candidate) + petstore_reviews candidate, deployed):
   topics of petstore_graph, checked for petstore_api in production: {"pet_events":[{"reason":"topic_not_found","role":"consumer"}]}
 `, report)
 }

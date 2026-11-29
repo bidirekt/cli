@@ -1,0 +1,19 @@
+extend schema @link(url: "https://specs.apollo.dev/federation/v2.8", import: ["@key"])
+
+type Query {
+  pet(id: ID!): Pet
+  report: Report
+}
+
+type Pet @key(fields: "id") {
+  id: ID!
+  age: Int
+}
+
+type Report {
+  audit: Audit
+}
+
+type Audit {
+  entries: Int
+}

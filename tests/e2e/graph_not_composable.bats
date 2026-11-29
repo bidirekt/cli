@@ -84,7 +84,7 @@ setup() {
   assert_success
 }
 
-@test "publish petstore_reviews v2 (also resolves Pet.name, without @shareable)" {
+@test "publish petstore_reviews v2 (also resolves Pet.name, as Int!)" {
   run bidirekt publish ./graph.yaml ./reviews_v2.graphqls --participant "$REVIEWS" --version v2
   assert_success
 }
@@ -97,7 +97,7 @@ setup() {
 $WEB (v1, deployed):
   query pet
     - $REVIEWS (via $GRAPH) makes $GRAPH fail to compose in $PRODUCTION, and $WEB calls query pet
-      $API v1 and $REVIEWS v2 both resolve Pet.name without @shareable
+      $API v1 resolves Pet.name as String!, but $REVIEWS v2 as Int!
       → $REVIEWS: make $GRAPH compose
       deployed graph: /graphs/$GRAPH"
 }
@@ -115,7 +115,7 @@ $WEB (v1, deployed):
 $GRAPH ($API v1 + $REVIEWS v2, deployed):
   query pet
     - $WEB calls query pet, but $GRAPH can't be built in $PRODUCTION
-      $API v1 and $REVIEWS v2 both resolve Pet.name without @shareable
+      $API v1 resolves Pet.name as String!, but $REVIEWS v2 as Int!
       → $GRAPH subgraphs: make it compose
       deployed graph: /graphs/$GRAPH"
 }

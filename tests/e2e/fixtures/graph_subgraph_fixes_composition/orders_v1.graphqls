@@ -9,6 +9,6 @@ type Order @key(fields: "id") {
   total: Money!
 }
 
-type Money @shareable {
-  amount: Int!
+type Money {
+  amount: String!
 }

@@ -65,7 +65,7 @@ setup() {
   assert_success
 }
 
-@test "publish petstore_api v2 (also resolves Pet.reviews, without @shareable)" {
+@test "publish petstore_api v2 (also resolves Pet.reviews, as [Int!]!)" {
   run bidirekt publish ./graph.yaml ./api_v2.graphqls ./api_consumes.yaml --participant "$API" --version v2
   assert_success
 }
@@ -78,7 +78,7 @@ setup() {
 $GRAPH ($API v2 candidate + $REVIEWS v1, deployed):
   query pet
     - $API calls query pet, but $GRAPH can't be built in $PRODUCTION
-      $API v2 and $REVIEWS v1 both resolve Pet.reviews without @shareable
+      $API v2 resolves Pet.reviews as [Int!]!, but $REVIEWS v1 as [String!]!
       → $GRAPH subgraphs: make it compose
       deployed graph: /graphs/$GRAPH"
 }
@@ -94,10 +94,10 @@ $GRAPH ($API v2 candidate + $REVIEWS v1, deployed):
   assert_failure
   assert_output --partial "$API local contract cannot be deployed to $PRODUCTION
 
-$GRAPH ($API candidate + $REVIEWS v1, deployed):
+$GRAPH ($API (local candidate) + $REVIEWS v1, deployed):
   query pet
     - $API calls query pet, but $GRAPH can't be built in $PRODUCTION
-      $API candidate and $REVIEWS v1 both resolve Pet.reviews without @shareable
+      $API (local candidate) resolves Pet.reviews as [Int!]!, but $REVIEWS v1 as [String!]!
       → $GRAPH subgraphs: make it compose
       deployed graph: /graphs/$GRAPH"
 }

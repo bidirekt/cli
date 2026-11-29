@@ -1,0 +1,45 @@
+consumes:
+  ${GRAPH}:
+    graphql:
+      query:
+        pet:
+          arguments: PetArgs
+          returns: MaybePet
+        report:
+          returns: MaybeReport
+
+schemas:
+  PetArgs:
+    type: object
+    properties:
+      id:
+        type: string
+
+  MaybePet:
+    ref: Pet
+    nullable: true
+
+  Pet:
+    type: object
+    properties:
+      age:
+        type: integer
+        nullable: true
+
+  MaybeReport:
+    ref: Report
+    nullable: true
+
+  Report:
+    type: object
+    properties:
+      audit:
+        ref: Audit
+
+  Audit:
+    type: object
+    nullable: true
+    properties:
+      entries:
+        type: integer
+        nullable: true

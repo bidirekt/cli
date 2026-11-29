@@ -1,0 +1,7 @@
+extend schema @link(url: "https://specs.apollo.dev/federation/v2.8", import: ["@key", "@external"])
+
+type Pet @key(fields: "id") {
+  id: ID!
+  age: Int @external
+  reviews: [String!]!
+}

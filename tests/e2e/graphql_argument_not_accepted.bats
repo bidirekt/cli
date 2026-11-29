@@ -74,7 +74,7 @@ setup() {
   assert_output --partial "$WEB v2 cannot be deployed to $PRODUCTION
 
 $API (v1, deployed):
-  PetArgs.owner — $WEB sends it, but $API doesn't accept it
+  Query.pet(owner:) — $WEB sends it, but $API doesn't accept it
     → $WEB: stop sending it
     → $API: accept it
       · query pet arguments (argument \"owner\")"

@@ -1,0 +1,16 @@
+extend schema @link(url: "https://specs.apollo.dev/federation/v2.8", import: ["@key", "@external", "@requires"])
+
+type Query {
+  review(id: ID!): Review
+}
+
+type Review {
+  id: ID!
+  body: String!
+}
+
+type Pet @key(fields: "id") {
+  id: ID!
+  weight: Int @external
+  shippingCost: Int @requires(fields: "weight")
+}

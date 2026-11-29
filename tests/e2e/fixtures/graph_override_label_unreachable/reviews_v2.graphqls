@@ -1,0 +1,15 @@
+extend schema @link(url: "https://specs.apollo.dev/federation/v2.8", import: ["@key", "@override"])
+
+type Query {
+  review(id: ID!): Review
+}
+
+type Review {
+  id: ID!
+  body: String!
+}
+
+type Pet @key(fields: "id", resolvable: false) {
+  id: ID!
+  name: String @override(from: "${API}", label: "percent(50)")
+}
