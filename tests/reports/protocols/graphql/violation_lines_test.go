@@ -76,6 +76,19 @@ func TestFormatViolationLine(t *testing.T) {
 			headline: `schema.arguments_not_object at consumes petstore_api graphql query pet arguments (reason: something_new, schema: PetId)`,
 		},
 		{
+			name: "schema.typename_not_allowed",
+			violation: reports.Violation{Code: "schema.typename_not_allowed", Path: "schemas;Pet;properties;__typename", Source: "contracts/web.yaml",
+				Details: map[string]string{"protocol": "rest"}},
+			headline: `"__typename" is only allowed in GraphQL contracts at schemas Pet`,
+		},
+		{
+			name: "schema.typename_not_enum",
+			violation: reports.Violation{Code: "schema.typename_not_enum", Path: "schemas;Pet;properties;__typename", Source: "contracts/web.yaml",
+				Details: map[string]string{"type": "string"}},
+			headline:    `"__typename" must be an enum schema at schemas Pet: it is string`,
+			explanation: `list the type names it reads in "members"`,
+		},
+		{
 			name: "schema.scalar_without_name",
 			violation: reports.Violation{Code: "schema.scalar_without_name", Path: "schemas;Pet;properties;bornAt", Source: "contracts/web.yaml",
 				Details: map[string]string{}},
