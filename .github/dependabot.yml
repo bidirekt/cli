@@ -20,6 +20,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       docker-minor-patch:
         update-types: ["minor", "patch"]
@@ -28,6 +30,8 @@ updates:
     directory: /tests/e2e
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       docker-compose-minor-patch:
         update-types: ["minor", "patch"]
