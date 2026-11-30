@@ -184,7 +184,7 @@ func TestUsageErrorsComeBeforeAnyBrokerResolution(t *testing.T) {
 	}
 }
 
-func TestBrokerComesFromTheEnvironmentPairOrTheActiveProfileAndIsAnnouncedOnStderr(t *testing.T) {
+func TestBrokerComesFromTheEnvironmentPairOrTheActiveProfileWithoutAnnouncingIt(t *testing.T) {
 	envBroker := startBrokerStub(t)
 	defaultBroker := startBrokerStub(t)
 	globexBroker := startBrokerStub(t)
@@ -197,7 +197,6 @@ func TestBrokerComesFromTheEnvironmentPairOrTheActiveProfileAndIsAnnouncedOnStde
 		envProfile    string
 		args          []string
 		broker        brokerStub
-		brokerLine    string
 		authorization string
 	}{
 		{
@@ -206,27 +205,23 @@ func TestBrokerComesFromTheEnvironmentPairOrTheActiveProfileAndIsAnnouncedOnStde
 			envKey:        "bdk_env",
 			args:          []string{"--profile", "globex"},
 			broker:        envBroker,
-			brokerLine:    "Broker: " + envBroker.url + " (from BIDIREKT_BROKER_URL)\n",
 			authorization: "Bearer bdk_env",
 		},
 		{
 			name:          "the default profile is used without --profile and BIDIREKT_PROFILE",
 			broker:        defaultBroker,
-			brokerLine:    "Broker: " + defaultBroker.url + " (profile: default)\n",
 			authorization: "Bearer bdk_default",
 		},
 		{
 			name:          "--profile selects the profile",
 			args:          []string{"--profile", "globex"},
 			broker:        globexBroker,
-			brokerLine:    "Broker: " + globexBroker.url + " (profile: globex)\n",
 			authorization: "Bearer bdk_globex",
 		},
 		{
 			name:          "BIDIREKT_PROFILE selects the profile",
 			envProfile:    "globex",
 			broker:        globexBroker,
-			brokerLine:    "Broker: " + globexBroker.url + " (profile: globex)\n",
 			authorization: "Bearer bdk_globex",
 		},
 		{
@@ -234,7 +229,6 @@ func TestBrokerComesFromTheEnvironmentPairOrTheActiveProfileAndIsAnnouncedOnStde
 			envProfile:    "default",
 			args:          []string{"--profile", "globex"},
 			broker:        globexBroker,
-			brokerLine:    "Broker: " + globexBroker.url + " (profile: globex)\n",
 			authorization: "Bearer bdk_globex",
 		},
 	}
@@ -252,7 +246,7 @@ func TestBrokerComesFromTheEnvironmentPairOrTheActiveProfileAndIsAnnouncedOnStde
 
 			require.NoError(t, execution.err)
 			assert.Equal(t, "pets participant created\n", execution.stdout)
-			assert.Equal(t, test.brokerLine, execution.stderr)
+			assert.Empty(t, execution.stderr)
 			assert.Equal(t, requestsBefore+1, test.broker.requests.Load())
 			authorizations := test.broker.authorizations()
 			assert.Equal(t, test.authorization, authorizations[len(authorizations)-1])
@@ -372,18 +366,54 @@ func TestKeyWithoutThePrefixNeverLeavesTheMachine(t *testing.T) {
 	}
 }
 
-func TestBrokerLineHidesThePasswordAndTheKey(t *testing.T) {
-	isolateEnvironment(t)
-	broker := startBrokerStub(t)
-	t.Setenv("BIDIREKT_BROKER_URL", strings.Replace(broker.url, "http://", "http://ci:segredo@", 1))
-	t.Setenv("BIDIREKT_API_KEY", "bdk_segredo")
+func TestUnreachableBrokerFailsNamingItsURLAndOrigin(t *testing.T) {
+	closedServer := httptest.NewServer(http.NotFoundHandler())
+	closedServer.Close()
+	unreachableURL := closedServer.URL
 
-	execution := executeRoot(t, components.New(), "create-participant", "pets")
+	tests := []struct {
+		name      string
+		envURL    string
+		envKey    string
+		config    string
+		brokerAt  string
+		fromWhere string
+	}{
+		{
+			name:      "from BIDIREKT_BROKER_URL, hiding the password and the key",
+			envURL:    strings.Replace(unreachableURL, "http://", "http://ci:segredo@", 1),
+			envKey:    "bdk_segredo",
+			brokerAt:  strings.Replace(unreachableURL, "http://", "http://ci:xxxxx@", 1),
+			fromWhere: "from BIDIREKT_BROKER_URL",
+		},
+		{
+			name:      "from the active profile",
+			config:    `{"profiles":{"default":{"brokerUrl":"` + unreachableURL + `","apiKey":"bdk_segredo"}}}`,
+			brokerAt:  unreachableURL,
+			fromWhere: "profile: default",
+		},
+	}
 
-	require.NoError(t, execution.err)
-	assert.Equal(t, "Broker: "+strings.Replace(broker.url, "http://", "http://ci:xxxxx@", 1)+" (from BIDIREKT_BROKER_URL)\n", execution.stderr)
-	assert.NotContains(t, execution.stderr+execution.stdout, "segredo")
-	assert.Equal(t, int32(1), broker.requests.Load())
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			configFilePath := isolateEnvironment(t)
+			if test.config != "" {
+				writeConfigFile(t, configFilePath, test.config)
+			}
+			t.Setenv("BIDIREKT_BROKER_URL", test.envURL)
+			t.Setenv("BIDIREKT_API_KEY", test.envKey)
+
+			execution := executeRoot(t, components.New(), "create-participant", "pets")
+			var printed bytes.Buffer
+			printError(&printed, execution.err)
+
+			require.Error(t, execution.err)
+			assert.True(t, strings.HasPrefix(printed.String(), "cannot reach the broker at "+test.brokerAt+" ("+test.fromWhere+"): dial tcp "), printed.String())
+			assert.Contains(t, printed.String(), "connection refused")
+			assert.NotContains(t, printed.String()+execution.stderr+execution.stdout, "segredo")
+			assert.Empty(t, execution.stderr)
+		})
+	}
 }
 
 func TestInvalidBrokerURLFailsNamingItsOrigin(t *testing.T) {
@@ -579,7 +609,7 @@ func TestAuthFailuresPrintOnlyTheirHint(t *testing.T) {
 				require.Error(t, execution.err)
 				assert.Equal(t, status.hint(server.URL)+"\n", printed.String())
 				assert.Empty(t, execution.stdout)
-				assert.Equal(t, "Broker: "+server.URL+" (from BIDIREKT_BROKER_URL)\n", execution.stderr)
+				assert.Empty(t, execution.stderr)
 			})
 		}
 	}
@@ -611,7 +641,7 @@ func TestKeyOverPlainHTTPToARemoteHostWarnsAndTheRequestProceeds(t *testing.T) {
 	execution := executeRoot(t, dependencies, "create-participant", "pets")
 
 	require.NoError(t, execution.err)
-	assert.Equal(t, "Broker: "+brokerURL+" (from BIDIREKT_BROKER_URL)\nwarning: the API key travels unencrypted to "+brokerURL+"\n", execution.stderr)
+	assert.Equal(t, "warning: the API key travels unencrypted to "+brokerURL+"\n", execution.stderr)
 	assert.Equal(t, []string{brokerURL + "/api/participants"}, requested)
 	assert.NotContains(t, execution.stderr, "bdk_acme")
 }

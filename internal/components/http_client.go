@@ -3,14 +3,17 @@ package components
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 
 	"resty.dev/v3"
 )
 
 type HTTPClient struct {
-	restClient *resty.Client
+	restClient    *resty.Client
+	unreachableAt *BrokerUnreachableError
 }
 
 func NewHTTPClient() *HTTPClient {
@@ -56,12 +59,29 @@ func (this *HTTPClient) ExplainAuthFailures(brokerURL string) {
 	})
 }
 
-func (this *HTTPClient) Get(ctx context.Context, url string) (*resty.Response, error) {
-	return this.restClient.R().SetContext(ctx).Get(url)
+func (this *HTTPClient) ExplainConnectionFailures(brokerURL, origin string) {
+	this.unreachableAt = &BrokerUnreachableError{BrokerURL: RedactedURL(brokerURL), Origin: origin}
 }
 
-func (this *HTTPClient) Post(ctx context.Context, url string, body any) (*resty.Response, error) {
-	return this.restClient.R().SetContext(ctx).SetBody(body).Post(url)
+func (this *HTTPClient) Get(ctx context.Context, path string) (*resty.Response, error) {
+	response, err := this.restClient.R().SetContext(ctx).Get(path)
+	return response, this.explainConnectionFailure(err)
+}
+
+func (this *HTTPClient) Post(ctx context.Context, path string, body any) (*resty.Response, error) {
+	response, err := this.restClient.R().SetContext(ctx).SetBody(body).Post(path)
+	return response, this.explainConnectionFailure(err)
+}
+
+func (this *HTTPClient) explainConnectionFailure(err error) error {
+	var transportErr *url.Error
+	if this.unreachableAt == nil || !errors.As(err, &transportErr) || errors.Is(err, context.Canceled) {
+		return err
+	}
+
+	unreachable := *this.unreachableAt
+	unreachable.Cause = transportErr.Err
+	return unreachable
 }
 
 func explainUpgradeRequired(_ *resty.Client, response *resty.Response) error {
