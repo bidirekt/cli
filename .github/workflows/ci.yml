@@ -52,10 +52,14 @@ jobs:
         with:
           name: coverage
           path: coverage.out
+      - env:
+          COVERAGE: ${{ steps.coverage.outputs.total }}
+        run: |
+          awk -v c="$COVERAGE" 'BEGIN { exit !(c >= 90) }' || { echo "::error::Coverage $COVERAGE% is below 90%"; exit 1; }
 
   coverage-badge:
     needs: test
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: ${{ !cancelled() && needs.test.outputs.coverage != '' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
