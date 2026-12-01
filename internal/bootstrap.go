@@ -84,14 +84,12 @@ func newRootCommand(dependencies *components.Components) *cobra.Command {
 				return err
 			}
 
-			if _, err := fmt.Fprintf(command.ErrOrStderr(), "Broker: %s (%s)\n", components.RedactedURL(broker.BrokerURL), broker.Origin); err != nil {
-				return err
-			}
 			if err := components.WarnIfKeyTravelsUnencrypted(command.ErrOrStderr(), broker.BrokerURL, broker.APIKey); err != nil {
 				return err
 			}
 			dependencies.HTTPClient.UseBroker(broker.BrokerURL, broker.APIKey)
 			dependencies.HTTPClient.ExplainAuthFailures(broker.BrokerURL)
+			dependencies.HTTPClient.ExplainConnectionFailures(broker.BrokerURL, broker.Origin)
 
 			return nil
 		},

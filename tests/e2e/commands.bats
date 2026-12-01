@@ -20,7 +20,6 @@ setup() {
 
   run env -u BIDIREKT_BROKER_URL -u BIDIREKT_API_KEY bidirekt list-participants --profile "e2e_$RUN"
   assert_success
-  assert_line "Broker: $BIDIREKT_BROKER_URL (profile: e2e_$RUN)"
 }
 
 @test "fails without BIDIREKT_BROKER_URL, BIDIREKT_API_KEY or profile, naming profile e2e" {
@@ -42,14 +41,19 @@ the config file has the profile e2e_$RUN — pass --profile e2e_$RUN or set BIDI
 
   run env -u BIDIREKT_BROKER_URL -u BIDIREKT_API_KEY BIDIREKT_CONFIG_FILE="$config_file" bidirekt list-participants --profile no_key
   assert_failure 1
-  assert_output "Broker: $BIDIREKT_BROKER_URL (profile: no_key)
-not signed in to $BIDIREKT_BROKER_URL — run \"bidirekt login\" or set BIDIREKT_BROKER_URL and BIDIREKT_API_KEY"
+  assert_output "not signed in to $BIDIREKT_BROKER_URL — run \"bidirekt login\" or set BIDIREKT_BROKER_URL and BIDIREKT_API_KEY"
 }
 
-@test "prints only the broker line on stderr for a localhost broker" {
+@test "prints nothing on stderr for a localhost broker" {
   run --separate-stderr bidirekt list-participants
   assert_success
-  assert_equal "$stderr" "Broker: $BIDIREKT_BROKER_URL (from BIDIREKT_BROKER_URL)"
+  assert_equal "$stderr" ""
+}
+
+@test "names the broker and where its URL came from when the broker is unreachable" {
+  run env BIDIREKT_BROKER_URL=http://127.0.0.1:9 bidirekt list-participants
+  assert_failure 1
+  assert_output --partial "cannot reach the broker at http://127.0.0.1:9 (from BIDIREKT_BROKER_URL): "
 }
 
 @test "create participant todo_api" {
