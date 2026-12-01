@@ -24,21 +24,22 @@ func (this Plugin) ViolationLine(violation reports.Violation) (headline, explana
 			return fmt.Sprintf(`"arguments" must name an object schema%s: %s is %s`, argumentsAt, details["schema"], details["type"]), "", true
 		case "nullable":
 			return fmt.Sprintf(`"arguments" must name a non-nullable schema%s: %s is nullable`, argumentsAt, details["schema"]), "", true
+		case "named":
+			return fmt.Sprintf(`"arguments" must name a schema without "name"%s: %s names the GraphQL type %s`, argumentsAt, details["schema"], details["name"]),
+				`a field's arguments are not a GraphQL type: remove its "name"`, true
 		}
 		return "", "", false
 	case "schema.typename_not_allowed":
 		return `"__typename" is only allowed in GraphQL contracts` + reports.At(reports.Location(violation.Path, "properties;__typename")), "", true
-	case "schema.typename_not_enum":
-		return fmt.Sprintf(`"__typename" must be an enum schema%s: it is %s`, reports.At(reports.Location(violation.Path, "properties;__typename")), details["type"]),
-			`list the type names it reads in "members"`, true
+	case "schema.typename_not_string_or_enum":
+		return fmt.Sprintf(`"__typename" must be an enum or a string schema%s: it is %s`, reports.At(reports.Location(violation.Path, "properties;__typename")), details["type"]),
+			`list the type names it reads in an enum's "members", or read any type name as a string`, true
 	case "schema.scalar_without_name":
 		return "scalar schema without name" + pathAt, "", true
 	case "returns.required":
 		return `missing "returns"` + pathAt, "", true
 	case "graph.without_schema":
 		return fmt.Sprintf("graph %q without a GraphQL schema%s", details["graph"], graphAt), "pass its " + schemaFileExtensionsText() + " in the same command", true
-	case "graph.required_by_federation":
-		return "the GraphQL schema links Apollo Federation, but no graph is declared" + pathAt, "declare it in provides.graphql.graph", true
 	case "graph.name_taken":
 		return fmt.Sprintf("graph name %q is already a participant name%s", details["graph"], graphAt), "pick another graph name", true
 	case "graph.name_syntax":

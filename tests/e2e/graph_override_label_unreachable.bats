@@ -89,28 +89,28 @@ setup() {
   assert_success
 }
 
-@test "petstore_reviews v2 blocked: petstore_api can't reach the Pet.name petstore_reviews serves during the migration" {
+@test "petstore_reviews v2 blocked: petstore_api can't reach the Pet.name petstore_reviews serves during the migration, so query pet loses it" {
   run bidirekt can-i-deploy "$REVIEWS" --version v2 --environment "$PRODUCTION"
   assert_failure
   assert_output --partial "$REVIEWS v2 cannot be deployed to $PRODUCTION
 
 $WEB (v1, deployed):
-  query pet
-    - $REVIEWS (via $GRAPH) makes $GRAPH fail to compose in $PRODUCTION, and $WEB calls query pet
-      query pet.name can't be resolved: no resolvable @key leads from $API v1 to $REVIEWS v2 on Pet
-      → $REVIEWS: make $GRAPH compose
-      deployed graph: /graphs/$GRAPH"
+  Pet.name — $REVIEWS (via $GRAPH) doesn't provide it, but $WEB reads it
+    → $REVIEWS: provide it
+    → $WEB: stop reading it there
+      · query pet returns at \"\$.name\"
+    deployed graph: /graphs/$GRAPH"
 }
 
-@test "validate the petstore_reviews v2 files: the same refusal, naming the local candidate" {
+@test "validate the petstore_reviews v2 files: the same break" {
   run bidirekt validate ./graph.yaml ./reviews_v2.graphqls --participant "$REVIEWS" --environment "$PRODUCTION"
   assert_failure
   assert_output --partial "$REVIEWS local contract cannot be deployed to $PRODUCTION
 
 $WEB (v1, deployed):
-  query pet
-    - $REVIEWS (via $GRAPH) makes $GRAPH fail to compose in $PRODUCTION, and $WEB calls query pet
-      query pet.name can't be resolved: no resolvable @key leads from $API v1 to $REVIEWS (local candidate) on Pet
-      → $REVIEWS: make $GRAPH compose
-      deployed graph: /graphs/$GRAPH"
+  Pet.name — $REVIEWS (via $GRAPH) doesn't provide it, but $WEB reads it
+    → $REVIEWS: provide it
+    → $WEB: stop reading it there
+      · query pet returns at \"\$.name\"
+    deployed graph: /graphs/$GRAPH"
 }

@@ -48,7 +48,7 @@ setup() {
   assert_success
 }
 
-@test "publish petstore_web v1" {
+@test "publish petstore_web v1 (sends id as an ID)" {
   run bidirekt publish ./web_v1.yaml --participant "$WEB" --version v1
   assert_success
 }
@@ -74,9 +74,9 @@ setup() {
   assert_output --partial "$API v2 cannot be deployed to $PRODUCTION
 
 $WEB (v1, deployed):
-  Query.pet(id:) — $API expects it as String, but $WEB sends ID
-    → $API: accept ID
-    → $WEB: send String there
+  Query.pet(id:) — $API expects it as String!, but $WEB sends ID!
+    → $API: accept ID!
+    → $WEB: send String! there
       · query pet arguments (argument \"id\")"
 }
 
@@ -86,9 +86,9 @@ $WEB (v1, deployed):
   assert_output --partial "$API local contract cannot be deployed to $PRODUCTION
 
 $WEB (v1, deployed):
-  Query.pet(id:) — $API expects it as String, but $WEB sends ID
-    → $API: accept ID
-    → $WEB: send String there
+  Query.pet(id:) — $API expects it as String!, but $WEB sends ID!
+    → $API: accept ID!
+    → $WEB: send String! there
       · query pet arguments (argument \"id\")"
 }
 
@@ -97,9 +97,26 @@ $WEB (v1, deployed):
   assert_success
 }
 
-@test "petstore_web v1 can be deployed against the deployed petstore_api v2: the consumer declares no type names" {
+@test "petstore_web v1 blocked against the deployed petstore_api v2: it still sends id as an ID" {
   run bidirekt can-i-deploy "$WEB" --version v1 --environment "$PRODUCTION"
+  assert_failure
+  assert_output --partial "$WEB v1 cannot be deployed to $PRODUCTION
+
+$API (v2, deployed):
+  Query.pet(id:) — $WEB sends it as ID!, but $API expects String!
+    → $WEB: send String!
+    → $API: accept ID! there
+      · query pet arguments (argument \"id\")"
+}
+
+@test "publish petstore_web v2 (declares no type name for id)" {
+  run bidirekt publish ./web_v2.yaml --participant "$WEB" --version v2
   assert_success
-  assert_output --partial "$WEB v1 can be deployed to $PRODUCTION
+}
+
+@test "petstore_web v2 can be deployed against the deployed petstore_api v2: without a type name, a string id fits String too" {
+  run bidirekt can-i-deploy "$WEB" --version v2 --environment "$PRODUCTION"
+  assert_success
+  assert_output --partial "$WEB v2 can be deployed to $PRODUCTION
 compared with: $API"
 }

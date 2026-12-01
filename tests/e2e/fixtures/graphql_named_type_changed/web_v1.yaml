@@ -11,7 +11,8 @@ schemas:
     type: object
     properties:
       id:
-        type: string
+        type: scalar
+        name: ID
 
   MaybePet:
     ref: Pet

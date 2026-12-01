@@ -80,7 +80,7 @@ func FormatNotDeployableReport(brush paint.Brush, checkedSideLabel, participant,
 
 		report.WriteString("\n" + counterpartHeader(name, participant, result) + ":\n")
 
-		counterpart := Counterpart{Name: name, CheckedParticipant: participant, Environment: environment}
+		counterpart := Counterpart{Name: name, CheckedParticipant: participant, Environment: environment, IsGraph: len(result.Members) > 0}
 		if err := writeTrees(&report, counterpart, result.Trees, modules); err != nil {
 			return "", err
 		}

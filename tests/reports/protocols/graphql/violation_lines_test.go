@@ -15,12 +15,10 @@ func TestFormatValidationFailedReportRendersTheGraphQLCodes(t *testing.T) {
 
 	report := reports.FormatValidationFailedReport(paint.For(&bytes.Buffer{}), "contract validation failed", []reports.Violation{
 		{Code: "graph.without_schema", Path: "provides;graphql;graph", Source: "contracts/api.yaml", Details: map[string]string{"graph": "petstore_graph"}},
-		{Code: "graph.required_by_federation", Source: "graph/schema.graphqls", Details: map[string]string{}},
 	}, modules)
 
 	assert.Equal(t, `contract validation failed
   - contracts/api.yaml: graph "petstore_graph" without a GraphQL schema at provides graphql, pass its .graphql, .graphqls or .gql in the same command
-  - graph/schema.graphqls: the GraphQL schema links Apollo Federation, but no graph is declared, declare it in provides.graphql.graph
 `, report)
 }
 
@@ -70,6 +68,13 @@ func TestFormatViolationLine(t *testing.T) {
 			headline: `"arguments" must name a non-nullable schema at schemas MaybePet properties reviews: ReviewsArgs is nullable`,
 		},
 		{
+			name: "schema.arguments_not_object of a consumed field naming an object with a GraphQL type name",
+			violation: reports.Violation{Code: "schema.arguments_not_object", Path: "consumes;petstore_api;graphql;query;pet;arguments", Source: "petstore_web.yaml",
+				Details: map[string]string{"schema": "PetArgs", "reason": "named", "name": "PetInput"}},
+			headline:    `"arguments" must name a schema without "name" at consumes petstore_api graphql query pet: PetArgs names the GraphQL type PetInput`,
+			explanation: `a field's arguments are not a GraphQL type: remove its "name"`,
+		},
+		{
 			name: "schema.arguments_not_object with a reason this bidirekt doesn't know falls back to the code with its sorted details",
 			violation: reports.Violation{Code: "schema.arguments_not_object", Path: "consumes;petstore_api;graphql;query;pet;arguments", Source: "petstore_web.yaml",
 				Details: map[string]string{"schema": "PetId", "reason": "something_new"}},
@@ -82,11 +87,11 @@ func TestFormatViolationLine(t *testing.T) {
 			headline: `"__typename" is only allowed in GraphQL contracts at schemas Pet`,
 		},
 		{
-			name: "schema.typename_not_enum",
-			violation: reports.Violation{Code: "schema.typename_not_enum", Path: "schemas;Pet;properties;__typename", Source: "contracts/web.yaml",
-				Details: map[string]string{"type": "string"}},
-			headline:    `"__typename" must be an enum schema at schemas Pet: it is string`,
-			explanation: `list the type names it reads in "members"`,
+			name: "schema.typename_not_string_or_enum",
+			violation: reports.Violation{Code: "schema.typename_not_string_or_enum", Path: "schemas;Pet;properties;__typename", Source: "contracts/web.yaml",
+				Details: map[string]string{"type": "object"}},
+			headline:    `"__typename" must be an enum or a string schema at schemas Pet: it is object`,
+			explanation: `list the type names it reads in an enum's "members", or read any type name as a string`,
 		},
 		{
 			name: "schema.scalar_without_name",
@@ -106,12 +111,6 @@ func TestFormatViolationLine(t *testing.T) {
 				Details: map[string]string{"graph": "petstore_graph"}},
 			headline:    `graph "petstore_graph" without a GraphQL schema at provides graphql`,
 			explanation: `pass its .graphql, .graphqls or .gql in the same command`,
-		},
-		{
-			name:        "graph.required_by_federation",
-			violation:   reports.Violation{Code: "graph.required_by_federation", Source: "graph/schema.graphqls", Details: map[string]string{}},
-			headline:    `the GraphQL schema links Apollo Federation, but no graph is declared`,
-			explanation: `declare it in provides.graphql.graph`,
 		},
 		{
 			name: "graph.name_taken",
@@ -142,11 +141,11 @@ func TestFormatViolationLine(t *testing.T) {
 			explanation: `write the field name only; arguments go in "arguments"`,
 		},
 		{
-			name: "schema.key_not_allowed with name on an object schema points to the scalar type",
+			name: "schema.key_not_allowed with name on a string schema points to the types that take it",
 			violation: reports.Violation{Code: "schema.key_not_allowed", Path: "schemas;Pet;properties;bornAt", Source: "contracts/web.yaml",
-				Details: map[string]string{"key": "name", "type": "object"}},
-			headline:    `"name" is not allowed on an object schema at schemas Pet properties bornAt`,
-			explanation: `use it with "type: scalar" (GraphQL contracts only)`,
+				Details: map[string]string{"key": "name", "type": "string"}},
+			headline:    `"name" is not allowed on a string schema at schemas Pet properties bornAt`,
+			explanation: `use it with "type: scalar", "type: object" or "type: enum" (GraphQL contracts only)`,
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {

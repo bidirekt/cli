@@ -13,6 +13,7 @@ type checkedOperation struct {
 	environment string
 	operation   string
 	sendsIt     bool
+	graph       string
 }
 
 // splitFieldBlocks keeps apart the breaks that are not about a field, in interaction order: the broker puts the

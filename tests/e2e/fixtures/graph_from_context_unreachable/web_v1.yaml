@@ -23,3 +23,6 @@ schemas:
       name:
         type: string
         nullable: true
+      summary:
+        type: string
+        nullable: true

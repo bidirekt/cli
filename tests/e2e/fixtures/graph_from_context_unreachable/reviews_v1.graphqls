@@ -8,3 +8,8 @@ type Review {
   id: ID!
   body: String!
 }
+
+type Pet @key(fields: "id") {
+  id: ID!
+  summary: String
+}
