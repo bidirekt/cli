@@ -69,7 +69,7 @@ setup() {
   assert_success
 }
 
-@test "publish petstore_web v1 (reads Pet.name through the graph)" {
+@test "publish petstore_web v1 (reads Pet.name and Pet.shippingCost through the graph)" {
   run bidirekt publish ./web_v1.yaml --participant "$WEB" --version v1
   assert_success
 }
@@ -89,28 +89,28 @@ setup() {
   assert_success
 }
 
-@test "petstore_reviews v2 blocked: no resolvable @key reaches what the @requires selects" {
+@test "petstore_reviews v2 blocked: no resolvable @key reaches what the @requires selects, so query pet loses Pet.shippingCost" {
   run bidirekt can-i-deploy "$REVIEWS" --version v2 --environment "$PRODUCTION"
   assert_failure
   assert_output --partial "$REVIEWS v2 cannot be deployed to $PRODUCTION
 
 $WEB (v1, deployed):
-  query pet
-    - $REVIEWS (via $GRAPH) makes $GRAPH fail to compose in $PRODUCTION, and $WEB calls query pet
-      query pet.shippingCost can't be resolved: no resolvable @key leads from $REVIEWS v2 to what its @requires(fields: \"weight\") selects on Pet
-      → $REVIEWS: make $GRAPH compose
-      deployed graph: /graphs/$GRAPH"
+  Pet.shippingCost — $REVIEWS (via $GRAPH) doesn't provide it, but $WEB reads it
+    → $REVIEWS: provide it
+    → $WEB: stop reading it there
+      · query pet returns at \"\$.shippingCost\"
+    deployed graph: /graphs/$GRAPH"
 }
 
-@test "validate the petstore_reviews v2 files: the same refusal, naming the local candidate" {
+@test "validate the petstore_reviews v2 files: the same break" {
   run bidirekt validate ./graph.yaml ./reviews_v2.graphqls --participant "$REVIEWS" --environment "$PRODUCTION"
   assert_failure
   assert_output --partial "$REVIEWS local contract cannot be deployed to $PRODUCTION
 
 $WEB (v1, deployed):
-  query pet
-    - $REVIEWS (via $GRAPH) makes $GRAPH fail to compose in $PRODUCTION, and $WEB calls query pet
-      query pet.shippingCost can't be resolved: no resolvable @key leads from $REVIEWS (local candidate) to what its @requires(fields: \"weight\") selects on Pet
-      → $REVIEWS: make $GRAPH compose
-      deployed graph: /graphs/$GRAPH"
+  Pet.shippingCost — $REVIEWS (via $GRAPH) doesn't provide it, but $WEB reads it
+    → $REVIEWS: provide it
+    → $WEB: stop reading it there
+      · query pet returns at \"\$.shippingCost\"
+    deployed graph: /graphs/$GRAPH"
 }

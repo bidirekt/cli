@@ -69,7 +69,7 @@ setup() {
   assert_success
 }
 
-@test "publish petstore_web v1 (reads Pet.name through the graph)" {
+@test "publish petstore_web v1 (reads Pet.name and Pet.summary through the graph)" {
   run bidirekt publish ./web_v1.yaml --participant "$WEB" --version v1
   assert_success
 }
@@ -89,28 +89,28 @@ setup() {
   assert_success
 }
 
-@test "petstore_reviews v2 blocked: query pet reaches Pet.summary without the context its argument reads" {
+@test "petstore_reviews v2 blocked: query pet never sets the context an argument of Pet.summary reads, so it loses Pet.summary" {
   run bidirekt can-i-deploy "$REVIEWS" --version v2 --environment "$PRODUCTION"
   assert_failure
   assert_output --partial "$REVIEWS v2 cannot be deployed to $PRODUCTION
 
 $WEB (v1, deployed):
-  query pet
-    - $REVIEWS (via $GRAPH) makes $GRAPH fail to compose in $PRODUCTION, and $WEB calls query pet
-      query pet.summary can't be resolved: $REVIEWS v2 fills an argument of Pet.summary from the context review, which no type above it in the query sets
-      → $REVIEWS: make $GRAPH compose
-      deployed graph: /graphs/$GRAPH"
+  Pet.summary — $REVIEWS (via $GRAPH) doesn't provide it, but $WEB reads it
+    → $REVIEWS: provide it
+    → $WEB: stop reading it there
+      · query pet returns at \"\$.summary\"
+    deployed graph: /graphs/$GRAPH"
 }
 
-@test "validate the petstore_reviews v2 files: the same refusal, naming the local candidate" {
+@test "validate the petstore_reviews v2 files: the same break" {
   run bidirekt validate ./graph.yaml ./reviews_v2.graphqls --participant "$REVIEWS" --environment "$PRODUCTION"
   assert_failure
   assert_output --partial "$REVIEWS local contract cannot be deployed to $PRODUCTION
 
 $WEB (v1, deployed):
-  query pet
-    - $REVIEWS (via $GRAPH) makes $GRAPH fail to compose in $PRODUCTION, and $WEB calls query pet
-      query pet.summary can't be resolved: $REVIEWS (local candidate) fills an argument of Pet.summary from the context review, which no type above it in the query sets
-      → $REVIEWS: make $GRAPH compose
-      deployed graph: /graphs/$GRAPH"
+  Pet.summary — $REVIEWS (via $GRAPH) doesn't provide it, but $WEB reads it
+    → $REVIEWS: provide it
+    → $WEB: stop reading it there
+      · query pet returns at \"\$.summary\"
+    deployed graph: /graphs/$GRAPH"
 }

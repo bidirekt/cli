@@ -56,7 +56,7 @@ func toFieldBlock(checked checkedOperation, interaction string, contractBreak re
 			member:            details["member"],
 			direction:         direction,
 			role:              contractBreak.Role,
-			graph:             details["graph"],
+			graph:             cmp.Or(details["graph"], checked.graph),
 			propertyBreakLine: line,
 		},
 		places: []breakPlace{{
@@ -144,6 +144,10 @@ func writeFieldBlock(report *strings.Builder, counterpart string, block fieldBlo
 			fmt.Fprintf(report, " (%s: %s)", counterpart, place.counterpartField)
 		}
 		report.WriteString("\n")
+	}
+
+	if block.graph != "" {
+		fmt.Fprintf(report, "    %s\n", deployedGraphLink(block.graph))
 	}
 }
 

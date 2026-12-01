@@ -27,7 +27,7 @@ func (this Plugin) ReportKey() string {
 }
 
 func (this Plugin) SchemaKeys() map[string][]string {
-	return map[string][]string{"name": {`"type: scalar" (GraphQL contracts only)`}}
+	return map[string][]string{"name": {`"type: scalar", "type: object" or "type: enum" (GraphQL contracts only)`}}
 }
 
 func (this Plugin) WriteTree(report *strings.Builder, counterpart reports.Counterpart, tree json.RawMessage) error {
@@ -44,6 +44,9 @@ func (this Plugin) WriteTree(report *strings.Builder, counterpart reports.Counte
 				counterpart: counterpart.Name,
 				environment: counterpart.Environment,
 				operation:   operationType + " " + field,
+			}
+			if counterpart.IsGraph {
+				checked.graph = counterpart.Name
 			}
 
 			fieldBlocks, resourceBreaks := splitFieldBlocks(checked, operations[operationType][field])

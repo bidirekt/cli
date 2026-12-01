@@ -17,4 +17,5 @@ type Counterpart struct {
 	Name               string
 	CheckedParticipant string
 	Environment        string
+	IsGraph            bool
 }

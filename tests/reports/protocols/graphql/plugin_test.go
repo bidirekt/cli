@@ -150,6 +150,40 @@ petstore_web (3.0.0, deployed):
     → petstore_reviews: provide it as string
     → petstore_web: read it as integer there
       · query pet returns at "$.age"
+    deployed graph: /graphs/petstore_graph
+`, report)
+}
+
+func TestFormatNotDeployableReportLinksTheGraphAFieldOfTheConsumerIsMissingFrom(t *testing.T) {
+	results := map[string]reports.CanIDeployResult{
+		"petstore_graph": {
+			Members: map[string]string{"petstore_api": "1.4.0", "petstore_reviews": "2.0.0"},
+			Trees: operationsTree(t, operations{
+				"query": {
+					"reviews": {
+						"returns": {
+							{Reason: "property_missing_in_provider", Role: "consumer", Details: map[string]string{
+								"consumerField": "Pet.name", "property": "$[].pet.name", "propertyType": "string",
+								"consumerName": "petstore_web", "providerName": "petstore_graph",
+							}},
+						},
+					},
+				},
+			}),
+		},
+	}
+
+	report, err := reports.FormatNotDeployableReport(paint.For(&bytes.Buffer{}), "petstore_web 3.0.0", "petstore_web", "production", results, graphqlModules)
+
+	require.NoError(t, err)
+	assert.Equal(t, `petstore_web 3.0.0 cannot be deployed to production
+
+petstore_graph (petstore_api 1.4.0 + petstore_reviews 2.0.0, deployed):
+  Pet.name — petstore_web reads it, but petstore_graph doesn't provide it
+    → petstore_web: stop reading it
+    → petstore_graph: provide it
+      · query reviews returns at "$[].pet.name"
+    deployed graph: /graphs/petstore_graph
 `, report)
 }
 
@@ -202,6 +236,7 @@ petstore_web (3.0.0, deployed):
     → petstore_web: read it as integer there
       · query pet returns at "$.age"
       · query pets returns at "$[].age"
+    deployed graph: /graphs/petstore_graph
 `, report)
 }
 
