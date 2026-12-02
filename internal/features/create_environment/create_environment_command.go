@@ -20,11 +20,17 @@ func NewCreateEnvironmentCommand(client *CreateEnvironmentClient) *cobra.Command
 			return fmt.Errorf("environment name must not be empty")
 		}
 
+		after, err := command.Flags().GetString("after")
+		if err != nil {
+			return err
+		}
+
 		ctx, cancel := context.WithTimeout(command.Context(), requestTimeout)
 		defer cancel()
 
 		requestBody := &CreateEnvironmentRequestBody{
 			Environment: name,
+			After:       after,
 		}
 
 		message, err := client.Create(ctx, requestBody)
@@ -47,6 +53,8 @@ func NewCreateEnvironmentCommand(client *CreateEnvironmentClient) *cobra.Command
 		Args:  cobra.ExactArgs(1),
 		RunE:  commandHandler,
 	}
+
+	command.Flags().String("after", "", "Existing environment the new one comes right after (default: at the end)")
 
 	return command
 }
