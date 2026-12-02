@@ -5,7 +5,7 @@ setup_file() {
   fi
 
   export RUN="$(date +%s)$$"
-  export API="todo_api_$RUN" APP="todo_app_$RUN" STAGING="staging_$RUN" PRODUCTION="production_$RUN"
+  export API="todo_api_$RUN" APP="todo_app_$RUN" STAGING="staging_$RUN" PRODUCTION="production_$RUN" QA="qa_$RUN"
 
   for fixture in "$BATS_TEST_DIRNAME"/fixtures/validate/*.yaml; do
     envsubst '$API $APP' < "$fixture" > "$BATS_FILE_TMPDIR/${fixture##*/}"
@@ -18,7 +18,7 @@ setup() {
   cd "$BATS_FILE_TMPDIR" || return 1
 }
 
-# Each pair is created in reverse byte order, so the listings prove sorting, not insertion order.
+# Each pair is created in reverse byte order: participants list sorted, environments in creation order.
 @test "create environment staging" {
   run bidirekt create-environment "$STAGING"
   assert_success
@@ -39,13 +39,26 @@ setup() {
   assert_success
 }
 
-@test "lists environments in byte order" {
+@test "lists environments in creation order" {
   run bidirekt list-environments
   assert_success
   assert_line "$PRODUCTION"
   assert_line "$STAGING"
-  assert_equal "$(grep -xF -e "$PRODUCTION" -e "$STAGING" <<< "$output")" "$PRODUCTION
-$STAGING"
+  assert_equal "$(grep -xF -e "$PRODUCTION" -e "$STAGING" <<< "$output")" "$STAGING
+$PRODUCTION"
+}
+
+@test "create environment qa after staging" {
+  run bidirekt create-environment "$QA" --after "$STAGING"
+  assert_success
+  assert_output "$QA environment created"
+}
+
+@test "lists qa right after staging" {
+  run bidirekt list-environments
+  assert_success
+  assert_equal "$(grep -xF -A1 "$STAGING" <<< "$output")" "$STAGING
+$QA"
 }
 
 @test "lists participants in byte order" {
