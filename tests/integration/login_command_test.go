@@ -194,12 +194,12 @@ func TestLoginCommand(t *testing.T) {
 		{
 			variable: "BIDIREKT_BROKER_URL",
 			value:    globexURL,
-			warning:  "BIDIREKT_BROKER_URL is set but BIDIREKT_API_KEY is not — commands will fail until you set BIDIREKT_API_KEY too, or unset BIDIREKT_BROKER_URL to use this profile\n",
+			warning:  "BIDIREKT_BROKER_URL is set but BIDIREKT_API_KEY is not — commands will fail until you set BIDIREKT_API_KEY too, or unset BIDIREKT_BROKER_URL\n",
 		},
 		{
 			variable: "BIDIREKT_API_KEY",
 			value:    "bdk_globex",
-			warning:  "BIDIREKT_API_KEY is set but BIDIREKT_BROKER_URL is not — commands will fail until you set BIDIREKT_BROKER_URL too, or unset BIDIREKT_API_KEY to use this profile\n",
+			warning:  "BIDIREKT_API_KEY is set but BIDIREKT_BROKER_URL is not — commands will fail until you set BIDIREKT_BROKER_URL too, or unset BIDIREKT_API_KEY\n",
 		},
 	}
 	for _, test := range onlyOneVariableTests {
