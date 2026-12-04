@@ -86,4 +86,4 @@ Each run uses its own participant and environment names, so running the suite ag
 Apache License 2.0 — use it, ship it, embed it in your pipelines freely.
 
 The broker it talks to is source-available under BSL 1.1; see
-https://github.com/bidirekt/broker for its terms.
+https://github.com/bidirekt/bidirekt for its terms.
