@@ -5,6 +5,8 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -212,4 +214,119 @@ func TestHTTPClientLeavesOtherStatusesAndUnexplainedClientsAlone(t *testing.T) {
 			assert.Equal(t, test.status, response.StatusCode())
 		})
 	}
+}
+
+func TestHTTPClientRetriesA503AndReturnsTheResponseThatFollows(t *testing.T) {
+	client := components.NewHTTPClient()
+	body := map[string]string{"participant": "orders"}
+
+	tests := []struct {
+		name string
+		call func(ctx context.Context) (int, error)
+	}{
+		{name: "Get", call: func(ctx context.Context) (int, error) {
+			response, err := client.Get(ctx, "/api/participants")
+			return response.StatusCode(), err
+		}},
+		{name: "Post", call: func(ctx context.Context) (int, error) {
+			response, err := client.Post(ctx, "/api/participants", body)
+			return response.StatusCode(), err
+		}},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			var requests atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if requests.Add(1) == 1 {
+					w.WriteHeader(http.StatusServiceUnavailable)
+					return
+				}
+				w.WriteHeader(http.StatusOK)
+			}))
+			t.Cleanup(server.Close)
+			client.UseBroker(server.URL, "")
+
+			status, err := test.call(context.Background())
+
+			require.NoError(t, err)
+			assert.Equal(t, http.StatusOK, status)
+			assert.Equal(t, int32(2), requests.Load())
+		})
+	}
+}
+
+func TestHTTPClientStopsRetryingAfterThreeAttempts(t *testing.T) {
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		w.WriteHeader(http.StatusBadGateway)
+	}))
+	t.Cleanup(server.Close)
+
+	client := components.NewHTTPClient()
+	client.UseBroker(server.URL, "")
+	response, err := client.Get(context.Background(), "/api/participants")
+
+	require.NoError(t, err)
+	assert.Equal(t, http.StatusBadGateway, response.StatusCode())
+	assert.Equal(t, int32(3), requests.Load())
+}
+
+func TestHTTPClientDoesNotRetryOtherErrorStatuses(t *testing.T) {
+	for _, status := range []int{http.StatusBadRequest, http.StatusInternalServerError} {
+		t.Run(http.StatusText(status), func(t *testing.T) {
+			var requests atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				requests.Add(1)
+				w.WriteHeader(status)
+			}))
+			t.Cleanup(server.Close)
+
+			client := components.NewHTTPClient()
+			client.UseBroker(server.URL, "")
+			response, err := client.Post(context.Background(), "/api/participants", map[string]string{"participant": "orders"})
+
+			require.NoError(t, err)
+			assert.Equal(t, status, response.StatusCode())
+			assert.Equal(t, int32(1), requests.Load())
+		})
+	}
+}
+
+func TestHTTPClientRetriesARefusedConnectionBeforeExplainingIt(t *testing.T) {
+	closedServer := httptest.NewServer(http.NotFoundHandler())
+	closedServer.Close()
+
+	client := components.NewHTTPClient()
+	client.UseBroker(closedServer.URL, "")
+	client.ExplainConnectionFailures(closedServer.URL, "from BIDIREKT_BROKER_URL")
+	started := time.Now()
+	_, err := client.Get(context.Background(), "/api/participants")
+
+	var unreachable components.BrokerUnreachableError
+	require.ErrorAs(t, err, &unreachable)
+	assert.ErrorIs(t, err, syscall.ECONNREFUSED)
+	assert.GreaterOrEqual(t, time.Since(started), 3*time.Second)
+}
+
+func TestHTTPClientStopsWaitingToRetryWhenItsContextExpires(t *testing.T) {
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	t.Cleanup(server.Close)
+
+	client := components.NewHTTPClient()
+	client.UseBroker(server.URL, "")
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	started := time.Now()
+	response, err := client.Get(ctx, "/api/participants")
+
+	require.NoError(t, err)
+	assert.Equal(t, http.StatusServiceUnavailable, response.StatusCode())
+	assert.Equal(t, int32(1), requests.Load())
+	assert.Less(t, time.Since(started), time.Second)
 }

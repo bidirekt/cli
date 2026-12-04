@@ -5,11 +5,17 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"net"
 	"net/http"
 	"net/url"
+	"syscall"
+	"time"
 
 	"resty.dev/v3"
 )
+
+var retryDelays = []time.Duration{time.Second, 2 * time.Second}
 
 type HTTPClient struct {
 	restClient    *resty.Client
@@ -64,13 +70,51 @@ func (this *HTTPClient) ExplainConnectionFailures(brokerURL, origin string) {
 }
 
 func (this *HTTPClient) Get(ctx context.Context, path string) (*resty.Response, error) {
-	response, err := this.restClient.R().SetContext(ctx).Get(path)
-	return response, this.explainConnectionFailure(err)
+	return this.sendRetryingTransientFailures(ctx, func() (*resty.Response, error) {
+		return this.restClient.R().SetContext(ctx).Get(path)
+	})
 }
 
 func (this *HTTPClient) Post(ctx context.Context, path string, body any) (*resty.Response, error) {
-	response, err := this.restClient.R().SetContext(ctx).SetBody(body).Post(path)
+	return this.sendRetryingTransientFailures(ctx, func() (*resty.Response, error) {
+		return this.restClient.R().SetContext(ctx).SetBody(body).Post(path)
+	})
+}
+
+func (this *HTTPClient) sendRetryingTransientFailures(ctx context.Context, send func() (*resty.Response, error)) (*resty.Response, error) {
+	response, err := send()
+	for _, delay := range retryDelays {
+		if ctx.Err() != nil || !isTransientFailure(response, err) {
+			break
+		}
+
+		select {
+		case <-ctx.Done():
+			return response, this.explainConnectionFailure(err)
+		case <-time.After(delay):
+		}
+
+		response, err = send()
+	}
 	return response, this.explainConnectionFailure(err)
+}
+
+func isTransientFailure(response *resty.Response, err error) bool {
+	if err == nil {
+		switch response.StatusCode() {
+		case http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
+			return true
+		default:
+			return false
+		}
+	}
+
+	var dnsErr *net.DNSError
+	return errors.Is(err, syscall.ECONNREFUSED) ||
+		errors.Is(err, syscall.ECONNRESET) ||
+		errors.Is(err, io.EOF) ||
+		errors.Is(err, io.ErrUnexpectedEOF) ||
+		errors.As(err, &dnsErr)
 }
 
 func (this *HTTPClient) explainConnectionFailure(err error) error {
