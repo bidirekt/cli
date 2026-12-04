@@ -310,9 +310,10 @@ func TestOnlyOneOfTheEnvironmentPairFailsWithoutCallingTheBroker(t *testing.T) {
 		name   string
 		envURL bool
 		envKey bool
+		err    string
 	}{
-		{name: "only BIDIREKT_BROKER_URL", envURL: true},
-		{name: "only BIDIREKT_API_KEY", envKey: true},
+		{name: "only BIDIREKT_BROKER_URL", envURL: true, err: "BIDIREKT_BROKER_URL is set but BIDIREKT_API_KEY is not — set BIDIREKT_API_KEY too, or unset BIDIREKT_BROKER_URL to use the saved profile"},
+		{name: "only BIDIREKT_API_KEY", envKey: true, err: "BIDIREKT_API_KEY is set but BIDIREKT_BROKER_URL is not — set BIDIREKT_BROKER_URL too, or unset BIDIREKT_API_KEY to use the saved profile"},
 	}
 
 	for _, test := range tests {
@@ -329,7 +330,7 @@ func TestOnlyOneOfTheEnvironmentPairFailsWithoutCallingTheBroker(t *testing.T) {
 
 			execution := executeRoot(t, components.New(), "create-participant", "pets")
 
-			require.EqualError(t, execution.err, "set both BIDIREKT_BROKER_URL and BIDIREKT_API_KEY, or neither")
+			require.EqualError(t, execution.err, test.err)
 			assert.Empty(t, execution.stderr)
 			assert.Zero(t, broker.requests.Load())
 		})

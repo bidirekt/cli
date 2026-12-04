@@ -32,7 +32,7 @@ the config file has the profile e2e_$RUN — pass --profile e2e_$RUN or set BIDI
 @test "fails with BIDIREKT_BROKER_URL set and BIDIREKT_API_KEY unset" {
   run env -u BIDIREKT_API_KEY bidirekt list-participants
   assert_failure 1
-  assert_output "set both BIDIREKT_BROKER_URL and BIDIREKT_API_KEY, or neither"
+  assert_output "BIDIREKT_BROKER_URL is set but BIDIREKT_API_KEY is not — set BIDIREKT_API_KEY too, or unset BIDIREKT_BROKER_URL to use the saved profile"
 }
 
 @test "shows only not signed in for a profile without an API key" {

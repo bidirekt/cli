@@ -123,8 +123,10 @@ func warnAfterSignIn(stderr io.Writer, config *components.Config, previous compo
 	switch {
 	case config.BrokerURL != "" && config.APIKey != "":
 		warnings = append(warnings, "BIDIREKT_BROKER_URL and BIDIREKT_API_KEY are set and win over this profile")
-	case config.BrokerURL != "" || config.APIKey != "":
-		warnings = append(warnings, "only one of BIDIREKT_BROKER_URL and BIDIREKT_API_KEY is set — commands will fail until both or neither are")
+	case config.BrokerURL != "":
+		warnings = append(warnings, onlyOneEnvironmentVariableWarning("BIDIREKT_BROKER_URL", "BIDIREKT_API_KEY"))
+	case config.APIKey != "":
+		warnings = append(warnings, onlyOneEnvironmentVariableWarning("BIDIREKT_API_KEY", "BIDIREKT_BROKER_URL"))
 	}
 
 	for _, warning := range warnings {
@@ -133,6 +135,10 @@ func warnAfterSignIn(stderr io.Writer, config *components.Config, previous compo
 		}
 	}
 	return nil
+}
+
+func onlyOneEnvironmentVariableWarning(set, missing string) string {
+	return fmt.Sprintf("%s is set but %s is not — commands will fail until you set %s too, or unset %s to use this profile", set, missing, missing, set)
 }
 
 func link(brokerURL, path string) string {
