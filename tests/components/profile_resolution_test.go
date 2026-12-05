@@ -110,18 +110,32 @@ func TestResolveProfileReadsTheConfigFileOnlyWithoutTheEnvironmentPair(t *testin
 }
 
 func TestResolveProfileRejectsOnlyOneOfTheEnvironmentPair(t *testing.T) {
-	for _, sources := range []components.ProfileSources{
-		{EnvBrokerURL: "http://env.internal"},
-		{EnvAPIKey: "bdk_env"},
-	} {
-		t.Run(sources.EnvBrokerURL+sources.EnvAPIKey, func(t *testing.T) {
-			sources.ReadProfiles = func() (map[string]components.Profile, error) {
+	tests := []struct {
+		name    string
+		sources components.ProfileSources
+		err     string
+	}{
+		{
+			name:    "only BIDIREKT_BROKER_URL",
+			sources: components.ProfileSources{EnvBrokerURL: "http://env.internal"},
+			err:     "BIDIREKT_BROKER_URL is set but BIDIREKT_API_KEY is not — set BIDIREKT_API_KEY too, or unset BIDIREKT_BROKER_URL to use the saved profile",
+		},
+		{
+			name:    "only BIDIREKT_API_KEY",
+			sources: components.ProfileSources{EnvAPIKey: "bdk_env"},
+			err:     "BIDIREKT_API_KEY is set but BIDIREKT_BROKER_URL is not — set BIDIREKT_BROKER_URL too, or unset BIDIREKT_API_KEY to use the saved profile",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			test.sources.ReadProfiles = func() (map[string]components.Profile, error) {
 				return map[string]components.Profile{"default": {BrokerURL: "http://default.internal", APIKey: "bdk_default"}}, nil
 			}
 
-			_, err := components.ResolveProfile(sources)
+			_, err := components.ResolveProfile(test.sources)
 
-			assert.EqualError(t, err, "set both BIDIREKT_BROKER_URL and BIDIREKT_API_KEY, or neither")
+			assert.EqualError(t, err, test.err)
 		})
 	}
 }

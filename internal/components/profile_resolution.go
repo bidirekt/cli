@@ -1,7 +1,6 @@
 package components
 
 import (
-	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -11,8 +10,6 @@ const (
 	brokerURLEnvOrigin = "from BIDIREKT_BROKER_URL"
 	apiKeyPrefix       = "bdk_"
 )
-
-var errOnlyOneEnvironmentVariable = errors.New("set both BIDIREKT_BROKER_URL and BIDIREKT_API_KEY, or neither")
 
 type ProfileSources struct {
 	EnvBrokerURL string
@@ -51,8 +48,10 @@ func ResolveProfile(sources ProfileSources) (ResolvedProfile, error) {
 	case sources.EnvBrokerURL != "" && sources.EnvAPIKey != "":
 		resolved = ResolvedProfile{BrokerURL: sources.EnvBrokerURL, APIKey: sources.EnvAPIKey, Origin: brokerURLEnvOrigin, Profile: profileName}
 		apiKeyOrigin = "from BIDIREKT_API_KEY"
-	case sources.EnvBrokerURL != "" || sources.EnvAPIKey != "":
-		return ResolvedProfile{}, errOnlyOneEnvironmentVariable
+	case sources.EnvBrokerURL != "":
+		return ResolvedProfile{}, errOnlyOneEnvironmentVariable("BIDIREKT_BROKER_URL", "BIDIREKT_API_KEY")
+	case sources.EnvAPIKey != "":
+		return ResolvedProfile{}, errOnlyOneEnvironmentVariable("BIDIREKT_API_KEY", "BIDIREKT_BROKER_URL")
 	default:
 		profiles, err := sources.ReadProfiles()
 		if err != nil {
@@ -81,6 +80,10 @@ func ResolveProfile(sources ProfileSources) (ResolvedProfile, error) {
 	}
 
 	return resolved, nil
+}
+
+func errOnlyOneEnvironmentVariable(set, missing string) error {
+	return fmt.Errorf("%s is set but %s is not — set %s too, or unset %s to use the saved profile", set, missing, missing, set)
 }
 
 func otherProfileNames(profiles map[string]Profile, activeProfileName string) []string {

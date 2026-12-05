@@ -186,19 +186,31 @@ func TestLoginCommand(t *testing.T) {
 		assert.JSONEq(t, `{"profiles":{"acme":{"brokerUrl":"`+acmeURL+`","apiKey":"`+acmeKey+`"}}}`, readConfigFile(t, configFilePath))
 	})
 
-	for _, variable := range []string{"BIDIREKT_BROKER_URL", "BIDIREKT_API_KEY"} {
-		t.Run("with only "+variable+" set it warns that commands will fail", func(t *testing.T) {
+	onlyOneVariableTests := []struct {
+		variable string
+		value    string
+		warning  string
+	}{
+		{
+			variable: "BIDIREKT_BROKER_URL",
+			value:    globexURL,
+			warning:  "BIDIREKT_BROKER_URL is set but BIDIREKT_API_KEY is not — commands will fail until you set BIDIREKT_API_KEY too, or unset BIDIREKT_BROKER_URL\n",
+		},
+		{
+			variable: "BIDIREKT_API_KEY",
+			value:    "bdk_globex",
+			warning:  "BIDIREKT_API_KEY is set but BIDIREKT_BROKER_URL is not — commands will fail until you set BIDIREKT_BROKER_URL too, or unset BIDIREKT_API_KEY\n",
+		},
+	}
+	for _, test := range onlyOneVariableTests {
+		t.Run("with only "+test.variable+" set it warns that commands will fail", func(t *testing.T) {
 			isolateConfigFile(t, "")
-			value := globexURL
-			if variable == "BIDIREKT_API_KEY" {
-				value = "bdk_globex"
-			}
-			t.Setenv(variable, value)
+			t.Setenv(test.variable, test.value)
 
 			execution := executeLogin(t, signInAcme(acmeURL+"\n", "--profile", "acme"))
 
 			require.NoError(t, execution.err)
-			assert.True(t, strings.HasSuffix(execution.stderr, "only one of BIDIREKT_BROKER_URL and BIDIREKT_API_KEY is set — commands will fail until both or neither are\n"))
+			assert.True(t, strings.HasSuffix(execution.stderr, test.warning))
 		})
 	}
 
