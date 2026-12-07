@@ -12,6 +12,9 @@ jobs:
     permissions:
       contents: write
       packages: write
+      id-token: write
+    outputs:
+      digest: ${{ steps.digest.outputs.digest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -21,6 +24,7 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
@@ -35,6 +39,36 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # With two tags on one commit (v0.1.0 and v0.1.0-rc.2), goreleaser released the wrong one.
           GORELEASER_CURRENT_TAG: ${{ github.ref_name }}
+      - id: digest
+        run: |
+          digest=$(docker buildx imagetools inspect "ghcr.io/bidirekt/cli:${GITHUB_REF_NAME#v}" --format '{{.Manifest.Digest}}')
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - env:
+          DIGEST: ${{ steps.digest.outputs.digest }}
+        run: cosign sign --yes "ghcr.io/bidirekt/cli@$DIGEST"
+      - env:
+          DIGEST: ${{ steps.digest.outputs.digest }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          identity="https://github.com/bidirekt/cli/.github/workflows/release.yml@refs/tags/$GITHUB_REF_NAME"
+          issuer=https://token.actions.githubusercontent.com
+          notes="$RUNNER_TEMP/notes.md"
+          {
+            printf '```\n'
+            printf 'docker pull ghcr.io/bidirekt/cli@%s\n' "$DIGEST"
+            printf '```\n\n'
+            printf 'Verify the image and the checksums:\n\n'
+            printf '```\n'
+            printf 'cosign verify ghcr.io/bidirekt/cli@%s \\\n' "$DIGEST"
+            printf '  --certificate-identity %s \\\n' "$identity"
+            printf '  --certificate-oidc-issuer %s\n\n' "$issuer"
+            printf 'cosign verify-blob checksums.txt --bundle checksums.txt.sigstore.json \\\n'
+            printf '  --certificate-identity %s \\\n' "$identity"
+            printf '  --certificate-oidc-issuer %s\n' "$issuer"
+            printf '```\n\n'
+            gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --json body --jq .body
+          } > "$notes"
+          gh release edit "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --notes-file "$notes"
 
   install:
     needs: goreleaser
@@ -48,6 +82,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - if: runner.os == 'macOS'
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       - run: sh install.sh -b "$RUNNER_TEMP/bin" "$GITHUB_REF_NAME"
       - run: |
           version=$("$RUNNER_TEMP/bin/bidirekt" version)
@@ -69,3 +105,28 @@ jobs:
           version=$(docker run --rm --entrypoint sh "ghcr.io/bidirekt/cli:${GITHUB_REF_NAME#v}" -c 'bidirekt version')
           echo "$version"
           test "$version" = "bidirekt version ${GITHUB_REF_NAME#v}"
+
+  verify:
+    needs: goreleaser
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      ISSUER: https://token.actions.githubusercontent.com
+    steps:
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - env:
+          DIGEST: ${{ needs.goreleaser.outputs.digest }}
+        run: |
+          cosign verify "ghcr.io/bidirekt/cli@$DIGEST" \
+            --certificate-identity "https://github.com/bidirekt/cli/.github/workflows/release.yml@refs/tags/$GITHUB_REF_NAME" \
+            --certificate-oidc-issuer "$ISSUER"
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release download "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" -D "$RUNNER_TEMP/release" \
+            -p checksums.txt -p checksums.txt.sigstore.json
+          cosign verify-blob "$RUNNER_TEMP/release/checksums.txt" \
+            --bundle "$RUNNER_TEMP/release/checksums.txt.sigstore.json" \
+            --certificate-identity "https://github.com/bidirekt/cli/.github/workflows/release.yml@refs/tags/$GITHUB_REF_NAME" \
+            --certificate-oidc-issuer "$ISSUER"
