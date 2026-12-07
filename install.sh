@@ -67,6 +67,23 @@ for file in "$archive" checksums.txt; do
     fail "could not download $releases/download/$version/$file"
 done
 
+if command -v cosign >/dev/null 2>&1; then
+  bundle=checksums.txt.sigstore.json
+  status=$(curl -sSL -o "$tmp/$bundle" -w '%{http_code}' "$releases/download/$version/$bundle") ||
+    fail "could not download $releases/download/$version/$bundle"
+  case $status in
+    200)
+      cosign_output=$(cosign verify-blob --bundle "$tmp/$bundle" \
+        --certificate-identity "https://github.com/bidirekt/cli/.github/workflows/release.yml@refs/tags/$version" \
+        --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+        "$tmp/checksums.txt" 2>&1) ||
+        fail "$cosign_output" "the signature of checksums.txt does not match the bidirekt/cli release workflow, nothing was installed"
+      ;;
+    404) printf 'release %s is not signed; checked the sha256 only\n' "$version" ;;
+    *) fail "could not download $releases/download/$version/$bundle: HTTP $status" ;;
+  esac
+fi
+
 expected=$(awk -v name="$archive" '$2 == name { print $1 }' "$tmp/checksums.txt")
 if command -v sha256sum >/dev/null 2>&1; then
   actual=$(sha256sum "$tmp/$archive")
