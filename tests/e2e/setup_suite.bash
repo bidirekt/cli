@@ -10,8 +10,8 @@ setup_suite() {
   local expected health found
   expected="$(sed -n 's|^ *image: ghcr.io/bidirekt/broker:||p' "$BATS_TEST_DIRNAME/compose.yaml")"
 
-  if ! health="$(curl -fs --max-time 5 "$BIDIREKT_BROKER_URL/health")"; then
-    echo "e2e expects broker $expected, but $BIDIREKT_BROKER_URL/health did not answer" >&2
+  if ! health="$(curl -fs --max-time 5 "$BIDIREKT_BROKER_URL/livez")"; then
+    echo "e2e expects broker $expected, but $BIDIREKT_BROKER_URL/livez did not answer" >&2
     return 1
   fi
 
@@ -75,7 +75,7 @@ create_write_api_key() {
     return 1
   fi
 
-  key="$(sed -n 's/.*<input class="copy" type="text" readonly value="\([^"]*\)".*/\1/p' <<< "$created")"
+  key="$(sed -n 's/.*<input class="copy"[^>]* value="\([^"]*\)".*/\1/p' <<< "$created")"
   if [[ -z "$key" ]]; then
     echo "e2e found no API key in the page $BIDIREKT_BROKER_URL/profile/api-keys/new answered" >&2
     return 1
