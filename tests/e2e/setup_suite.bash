@@ -10,8 +10,8 @@ setup_suite() {
   local expected health found
   expected="$(sed -n 's|^ *image: ghcr.io/bidirekt/broker:||p' "$BATS_TEST_DIRNAME/compose.yaml")"
 
-  if ! health="$(curl -fs --max-time 5 "$BIDIREKT_BROKER_URL/health")"; then
-    echo "e2e expects broker $expected, but $BIDIREKT_BROKER_URL/health did not answer" >&2
+  if ! health="$(curl -fs --max-time 5 "$BIDIREKT_BROKER_URL/livez")"; then
+    echo "e2e expects broker $expected, but $BIDIREKT_BROKER_URL/livez did not answer" >&2
     return 1
   fi
 
