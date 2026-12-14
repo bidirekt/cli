@@ -75,7 +75,7 @@ create_write_api_key() {
     return 1
   fi
 
-  key="$(sed -n 's/.*<input class="copy" type="text" readonly value="\([^"]*\)".*/\1/p' <<< "$created")"
+  key="$(sed -n 's/.*<input class="copy"[^>]* value="\([^"]*\)".*/\1/p' <<< "$created")"
   if [[ -z "$key" ]]; then
     echo "e2e found no API key in the page $BIDIREKT_BROKER_URL/profile/api-keys/new answered" >&2
     return 1
