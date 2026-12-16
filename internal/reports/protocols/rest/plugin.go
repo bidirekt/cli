@@ -17,7 +17,7 @@ type endpointsTree map[string]map[string]map[string][]reports.ContractBreak
 type Plugin struct{}
 
 func Module() reports.Module {
-	return reports.Module{Report: Plugin{}}
+	return reports.Module{Report: Plugin{}, Extensions: []string{".json"}}
 }
 
 func (this Plugin) ReportKey() string {

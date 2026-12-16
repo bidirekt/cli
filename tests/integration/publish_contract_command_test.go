@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -216,15 +215,77 @@ func TestPublishContractCommand(t *testing.T) {
 		assert.Zero(t, httpmock.GetTotalCallCount())
 	})
 
-	t.Run("json file is refused before any request", func(t *testing.T) {
+	for _, openAPIFile := range []struct{ name, content string }{
+		{"openapi.json", `{"openapi":"3.1.0","paths":{"/pets":{"get":{"responses":{"200":{"description":"ok"}}}}}}`},
+		{"openapi.yaml", "openapi: 3.1.0\npaths:\n  /pets:\n    get:\n      responses:\n        \"200\":\n          description: ok\n"},
+	} {
+		t.Run("publishes the OpenAPI document "+openAPIFile.name+" from the contracts folder, content verbatim", func(t *testing.T) {
+			httpClient := components.NewHTTPClient()
+			httpClient.UseBroker(brokerURL, "")
+			httpmock.ActivateNonDefault(httpClient.StdClient())
+			defer httpmock.DeactivateAndReset()
+
+			directory := filepath.Join(t.TempDir(), "contracts")
+			require.NoError(t, os.MkdirAll(directory, 0o700))
+			consumerContent := "contract: bidirekt\nconsumes:\n  owners_service:\n    rest: {}\n"
+			consumer := filepath.Join(directory, "consumer.yaml")
+			openAPI := filepath.Join(directory, openAPIFile.name)
+			require.NoError(t, os.WriteFile(consumer, []byte(consumerContent), 0o600))
+			require.NoError(t, os.WriteFile(openAPI, []byte(openAPIFile.content), 0o600))
+
+			var capturedBody []byte
+			httpmock.RegisterResponder(http.MethodPost, endpoint,
+				func(req *http.Request) (*http.Response, error) {
+					body, err := io.ReadAll(req.Body)
+					if err != nil {
+						return nil, err
+					}
+					capturedBody = body
+					return httpmock.NewStringResponse(http.StatusOK, `{"message":"contract publish successful"}`), nil
+				})
+
+			command := publish_contract.NewPublishCommand(
+				publish_contract.NewPublishContractClient(httpClient),
+				restModules,
+			)
+			var out, errOut bytes.Buffer
+			command.SetOut(&out)
+			command.SetErr(&errOut)
+			command.SetArgs([]string{directory, "--participant", participant, "--version", version})
+
+			err := command.Execute()
+
+			require.NoError(t, err)
+			assert.JSONEq(t, expectedBody(t,
+				[2]string{consumer, consumerContent},
+				[2]string{openAPI, openAPIFile.content},
+			), string(capturedBody))
+			assert.Equal(t, participant+" contract publish successful\n", out.String())
+		})
+	}
+
+	t.Run("a json file that is not an OpenAPI document is sent and comes back unrecognized", func(t *testing.T) {
 		httpClient := components.NewHTTPClient()
 		httpClient.UseBroker(brokerURL, "")
 		httpmock.ActivateNonDefault(httpClient.StdClient())
 		defer httpmock.DeactivateAndReset()
-		httpmock.RegisterNoResponder(httpmock.NewErrorResponder(errors.New("unexpected request to the broker")))
 
-		contract := filepath.Join(t.TempDir(), "contract.json")
-		require.NoError(t, os.WriteFile(contract, []byte(`{"provides":{"rest":{}}}`), 0o600))
+		directory := filepath.Join(t.TempDir(), "contracts")
+		require.NoError(t, os.MkdirAll(directory, 0o700))
+		const content = `{"provides":{"rest":{}}}`
+		contract := filepath.Join(directory, "contract.json")
+		require.NoError(t, os.WriteFile(contract, []byte(content), 0o600))
+
+		var capturedBody []byte
+		httpmock.RegisterResponder(http.MethodPost, endpoint,
+			func(req *http.Request) (*http.Response, error) {
+				body, err := io.ReadAll(req.Body)
+				if err != nil {
+					return nil, err
+				}
+				capturedBody = body
+				return httpmock.NewStringResponse(http.StatusBadRequest, `{"message":"contract validation failed","violations":[{"code":"file.unrecognized","path":"","source":"`+contract+`","details":{"expected":["openapi: 3.x"]}}]}`), nil
+			})
 
 		command := publish_contract.NewPublishCommand(
 			publish_contract.NewPublishContractClient(httpClient),
@@ -233,15 +294,16 @@ func TestPublishContractCommand(t *testing.T) {
 		var out, errOut bytes.Buffer
 		command.SetOut(&out)
 		command.SetErr(&errOut)
-		command.SetArgs([]string{contract, "--participant", participant, "--version", version})
+		command.SetArgs([]string{directory, "--participant", participant, "--version", version})
 
 		err := command.Execute()
 
-		require.Error(t, err)
-		assert.Equal(t, fmt.Sprintf("unsupported contract file extension: %q", contract), err.Error())
-		assert.Zero(t, httpmock.GetTotalCallCount())
+		require.ErrorIs(t, err, reports.ErrSilent)
+		assert.JSONEq(t, expectedBody(t, [2]string{contract, content}), string(capturedBody))
+		assert.Equal(t, "contract validation failed\n"+
+			"  - "+contract+": not a contract file: expected contract: bidirekt or one of openapi: 3.x\n",
+			errOut.String())
 		assert.Empty(t, out.String())
-		assert.Empty(t, errOut.String())
 	})
 
 	t.Run("unreadable file in the list fails before any request", func(t *testing.T) {

@@ -1,0 +1,31 @@
+contract: bidirekt
+consumes:
+  ${API}:
+    rest:
+      "/todos":
+        post:
+          request: CreateTodoRequest
+          responses:
+            "201": Todo
+      "/todos/*":
+        get:
+          responses:
+            "200": Todo
+            "404": ~
+
+schemas:
+  Todo:
+    type: object
+    properties:
+      todoId:
+        type: integer
+      title:
+        type: string
+      completed:
+        type: boolean
+
+  CreateTodoRequest:
+    type: object
+    properties:
+      title:
+        type: string

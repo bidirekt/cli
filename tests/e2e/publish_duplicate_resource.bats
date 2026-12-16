@@ -53,7 +53,7 @@ setup() {
   run bidirekt publish ./api_schemas.yaml ./api_rest_todos.yaml ./api_rest_todos_get_again.yaml \
     --participant "$API" --version v2
   assert_failure
-  assert_output --partial "./api_rest_todos_get_again.yaml: duplicate resource \"provides GET /todos 200\", also declared in ./api_rest_todos.yaml"
+  assert_output --partial "./api_rest_todos_get_again.yaml: duplicate resource \"provides GET /todos 200\" at provides rest /todos get responses 200, also declared in ./api_rest_todos.yaml at provides rest /todos get responses 200"
 }
 
 @test "v2 was not stored" {
@@ -66,14 +66,14 @@ setup() {
   run bidirekt publish ./api_schemas.yaml ./api_rest_todos.yaml ./api_rest_todos_post_request_again.yaml \
     --participant "$API" --version v3
   assert_failure
-  assert_output --partial "./api_rest_todos_post_request_again.yaml: duplicate resource \"provides POST /todos request\", also declared in ./api_rest_todos.yaml"
+  assert_output --partial "./api_rest_todos_post_request_again.yaml: duplicate resource \"provides POST /todos request\" at provides rest /todos post request, also declared in ./api_rest_todos.yaml at provides rest /todos post request"
 }
 
 @test "v4 rejected: /todos and /todos/ are the same endpoint" {
   run bidirekt publish ./api_schemas.yaml ./api_rest_todos.yaml ./api_rest_todos_trailing_slash.yaml \
     --participant "$API" --version v4
   assert_failure
-  assert_output --partial "./api_rest_todos_trailing_slash.yaml: duplicate resource \"provides GET /todos 200\", also declared in ./api_rest_todos.yaml"
+  assert_output --partial "./api_rest_todos_trailing_slash.yaml: duplicate resource \"provides GET /todos 200\" at provides rest /todos get responses 200, also declared in ./api_rest_todos.yaml at provides rest /todos get responses 200"
 }
 
 @test "publish todo_api v5 with the same file passed twice: it is read once" {

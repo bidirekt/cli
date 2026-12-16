@@ -126,21 +126,24 @@ func FormatViolationLine(violation Violation, modules []Module) (headline, expla
 			return `"optional" is not allowed on a schema` + pathAt, `mark optional the property that uses it, beside its "ref"`
 		}
 		return fallbackViolationLine(violation), ""
+	case "file.unrecognized":
+		return "not a contract file: expected contract: bidirekt or one of " + strings.Join(violation.ListDetails["expected"], ", "), ""
 	case "resource.duplicate":
+		declaredAt := At(Location(details["declaredAt"], ""))
 		if details["declaredIn"] == violation.Source {
-			return fmt.Sprintf("duplicate resource %q, declared twice", details["resource"]), ""
+			return fmt.Sprintf("duplicate resource %q, declared%s and%s", details["resource"], pathAt, declaredAt), ""
 		}
-		return fmt.Sprintf("duplicate resource %q, also declared in %s", details["resource"], details["declaredIn"]), ""
+		return fmt.Sprintf("duplicate resource %q%s, also declared in %s%s", details["resource"], pathAt, details["declaredIn"], declaredAt), ""
 	case "resource.type_conflict":
 		if details["values"] != "" {
-			return fmt.Sprintf("conflicting values for property %q of %s: [%s] here, [%s] in %s",
+			return fmt.Sprintf("conflicting values for property \"%s\" of %s: [%s] here, [%s] in %s",
 				details["property"], details["resource"], details["values"], details["declaredValues"], details["declaredIn"]), ""
 		}
 		if details["arguments"] != "" || details["declaredArguments"] != "" {
-			return fmt.Sprintf("conflicting arguments for property %q of %s: %s here, %s in %s",
+			return fmt.Sprintf("conflicting arguments for property \"%s\" of %s: %s here, %s in %s",
 				details["property"], details["resource"], cmp.Or(details["arguments"], "none"), cmp.Or(details["declaredArguments"], "none"), details["declaredIn"]), ""
 		}
-		return fmt.Sprintf("conflicting type for property %q of %s: %s here, %s in %s",
+		return fmt.Sprintf("conflicting type for property \"%s\" of %s: %s here, %s in %s",
 			details["property"], details["resource"], details["type"], details["declaredType"], details["declaredIn"]), ""
 	case "schema.duplicate":
 		if details["declaredIn"] == violation.Source {
@@ -159,7 +162,7 @@ func FormatViolationLine(violation Violation, modules []Module) (headline, expla
 		return fmt.Sprintf(`schema %q only refers to itself through ref (%s): give one of them a type`, cycle[0], strings.Join(slices.Concat(cycle, cycle[:1]), " → ")), ""
 	case "members.required":
 		if details["type"] == "union" {
-			return `"type: union" needs "members"` + pathAt + `: map each key to a ref`, ""
+			return `"type: union" needs "members"` + pathAt + `: map each key to a ref or an inline primitive`, ""
 		}
 		return `"type: enum" needs "members"` + pathAt + `: list its values`, ""
 	case "members.empty":
@@ -174,6 +177,10 @@ func FormatViolationLine(violation Violation, modules []Module) (headline, expla
 		return `each value in "members" must be non-empty text` + membersOwnerAt(violation.Path, lastSegment(violation.Path)), ""
 	case "member.ref_required":
 		return fmt.Sprintf(`member %q needs a "ref" to a schema%s`, details["member"], membersOwnerAt(violation.Path, details["member"])), ""
+	case "member.inline_not_primitive":
+		return fmt.Sprintf("member %q is written inline as %s: only string, integer, float, number or boolean can be, use ref", details["member"], details["type"]), ""
+	case "member.key_not_type":
+		return fmt.Sprintf("inline member %q must be named after its type, %q", details["member"], details["type"]), ""
 	case "member.name_syntax":
 		return fmt.Sprintf(`member key %q %s%s`, details["key"], details["error"], membersOwnerAt(violation.Path, details["key"])), ""
 	default:
@@ -187,7 +194,7 @@ func FormatViolationLine(violation Violation, modules []Module) (headline, expla
 }
 
 var typesOwningKey = map[string][]string{
-	"properties": {`"type: object"`},
+	"properties": {`"type: object"`, `"type: union"`},
 	"items":      {`"type: array"`},
 	"values":     {`"type: map"`},
 	"members":    {`"type: enum"`, `"type: union"`},

@@ -39,7 +39,7 @@ setup() {
   run bidirekt publish ./api_v3.yaml --participant "$API" --version v3
   assert_failure
   assert_output --partial "contract validation failed
-  - ./api_v3.yaml: \"properties\" is not allowed on a map schema at schemas Pet properties labels, use it with \"type: object\""
+  - ./api_v3.yaml: \"properties\" is not allowed on a map schema at schemas Pet properties labels, use it with \"type: object\" or \"type: union\""
 }
 
 @test "publish todo_api v4 (values on the labels object): blocked, values not allowed on an object, object without properties" {

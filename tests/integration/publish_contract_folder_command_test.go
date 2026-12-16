@@ -113,7 +113,7 @@ func TestPublishContractFolderCommand(t *testing.T) {
 		err := command.Execute()
 
 		require.Error(t, err)
-		assert.Equal(t, `no contract files (.yaml, .yml) in folder: "`+contracts+`"`, err.Error())
+		assert.Equal(t, `no contract files (.yaml, .yml, .json) in folder: "`+contracts+`"`, err.Error())
 		assert.Zero(t, httpmock.GetTotalCallCount())
 		assert.Empty(t, out.String())
 		assert.Empty(t, errOut.String())

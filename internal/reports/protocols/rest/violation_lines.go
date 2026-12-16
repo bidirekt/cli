@@ -9,6 +9,7 @@ import (
 
 func (this Plugin) ViolationLine(violation reports.Violation) (headline, explanation string, known bool) {
 	details := violation.Details
+	pathAt := reports.At(reports.Location(violation.Path, ""))
 
 	switch violation.Code {
 	case "endpoint.syntax":
@@ -19,6 +20,22 @@ func (this Plugin) ViolationLine(violation reports.Violation) (headline, explana
 		return headline, details["error"], true
 	case "status.out_of_range":
 		return fmt.Sprintf("invalid status code %q%s", details["key"], reports.At(reports.Location(violation.Path, details["key"]))), details["error"], true
+	case "openapi.swagger_unsupported":
+		return fmt.Sprintf("Swagger %s is not supported: convert it to OpenAPI 3.x", details["version"]), "", true
+	case "openapi.version_unsupported":
+		return fmt.Sprintf("OpenAPI %s is not supported: use 3.0, 3.1 or 3.2", details["version"]), "", true
+	case "openapi.document_duplicate":
+		return fmt.Sprintf("a second OpenAPI document, the first is %s: send one per publish", details["declaredIn"]), "", true
+	case "openapi.ref_external":
+		return fmt.Sprintf(`"$ref: %s" points outside the document%s: bundle it first (redocly bundle)`, details["ref"], pathAt), "", true
+	case "openapi.ref_unresolved":
+		return fmt.Sprintf(`"$ref: %s" points to nothing%s`, details["ref"], pathAt), "", true
+	case "openapi.endpoint_segment":
+		return fmt.Sprintf("path %q has segment %q, which is neither text nor a whole {parameter}", details["endpoint"], details["segment"]), "", true
+	case "openapi.allof_conflict":
+		return fmt.Sprintf("allOf declares %q as %s%s", details["property"], strings.Join(violation.ListDetails["types"], " and "), pathAt), "", true
+	case "openapi.provides_rest_conflict":
+		return fmt.Sprintf("provides.rest conflicts with the OpenAPI %s, which is this provider's REST contract", details["openapi"]), "", true
 	default:
 		return "", "", false
 	}

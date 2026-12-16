@@ -53,7 +53,8 @@ func TestFormatValidationFailedReportRendersEveryCode(t *testing.T) {
 		{Code: "schema.key_not_allowed", Path: "schemas;Owner;properties;pets", Source: "api.yaml", Details: map[string]string{"key": "values", "type": "object"}},
 		{Code: "schema.key_not_allowed", Path: "schemas;Owner;properties;pet", Source: "api.yaml", Details: map[string]string{"key": "type", "type": "ref"}},
 		{Code: "schema.optional_not_allowed", Path: "schemas;Pet;properties;tags;items", Source: "api.yaml", Details: map[string]string{"position": "items"}},
-		{Code: "resource.duplicate", Path: "provides;rest;/pets;get;responses;200", Source: "store.yaml", Details: map[string]string{"resource": "provides GET /pets 200", "declaredIn": "pets.yaml"}},
+		{Code: "file.unrecognized", Path: "", Source: "notes.json", ListDetails: map[string][]string{"expected": {"openapi: 3.x"}}},
+		{Code: "resource.duplicate", Path: "provides;rest;/pets/*;get;responses;200", Source: "store.yaml", Details: map[string]string{"resource": "GET /pets/* 200", "declaredIn": "api.yaml", "declaredAt": "paths;/pets/{id};get;responses;200"}},
 		{Code: "resource.type_conflict", Path: "consumes;payments;rest;/invoices;get;responses;200", Source: "b.yaml", Details: map[string]string{"resource": "consumes payments GET /invoices 200", "property": "$.id", "type": "integer", "declaredIn": "a.yaml", "declaredType": "string"}},
 		{Code: "schema.duplicate", Path: "schemas;Pet", Source: "schemas.yaml", Details: map[string]string{"schema": "Pet", "declaredIn": "billing.yaml"}},
 		{Code: "schema.unresolved_name", Path: "provides;rest;/pets;get;responses;200", Source: "pets.yaml", Details: map[string]string{"schema": "Pets", "resource": "provides GET /pets 200"}},
@@ -65,6 +66,8 @@ func TestFormatValidationFailedReportRendersEveryCode(t *testing.T) {
 		{Code: "members.not_text", Path: "schemas;Pet;properties;status;members;1", Source: "api.yaml"},
 		{Code: "member.ref_required", Path: "schemas;Order;properties;payment;members;card", Source: "api.yaml", Details: map[string]string{"member": "card"}},
 		{Code: "member.name_syntax", Path: "schemas;Order;properties;payment;members;card(x)", Source: "api.yaml", Details: map[string]string{"key": "card(x)", "error": `must not contain ".", "[", "]", "{", "}", ";", "(" or ")"`}},
+		{Code: "member.inline_not_primitive", Path: "schemas;Order;properties;id;members;object", Source: "api.yaml", Details: map[string]string{"member": "object", "type": "object"}},
+		{Code: "member.key_not_type", Path: "schemas;Order;properties;id;members;text", Source: "api.yaml", Details: map[string]string{"member": "text", "type": "string"}},
 		{Code: "something.new", Path: "provides;rest;/pets", Source: "api.yaml", Details: map[string]string{"hint": "x"}},
 	}, nil)
 
@@ -82,7 +85,8 @@ func TestFormatValidationFailedReportRendersEveryCode(t *testing.T) {
   - api.yaml: "values" is not allowed on an object schema at schemas Owner properties pets, use it with "type: map"
   - api.yaml: "type" is not allowed beside "ref" at schemas Owner properties pet
   - api.yaml: "optional" is not allowed on array items at schemas Pet properties tags items, mark the property that holds the array optional, or use "nullable: true" for an item that may be null
-  - store.yaml: duplicate resource "provides GET /pets 200", also declared in pets.yaml
+  - notes.json: not a contract file: expected contract: bidirekt or one of openapi: 3.x
+  - store.yaml: duplicate resource "GET /pets/* 200" at provides rest /pets/* get responses 200, also declared in api.yaml at paths /pets/{id} get responses 200
   - b.yaml: conflicting type for property "$.id" of consumes payments GET /invoices 200: integer here, string in a.yaml
   - schemas.yaml: duplicate schema "Pet", also declared in billing.yaml
   - pets.yaml: unresolved schema "Pets" referenced by provides GET /pets 200
@@ -94,6 +98,8 @@ func TestFormatValidationFailedReportRendersEveryCode(t *testing.T) {
   - api.yaml: each value in "members" must be non-empty text at schemas Pet properties status
   - api.yaml: member "card" needs a "ref" to a schema at schemas Order properties payment
   - api.yaml: member key "card(x)" must not contain ".", "[", "]", "{", "}", ";", "(" or ")" at schemas Order properties payment
+  - api.yaml: member "object" is written inline as object: only string, integer, float, number or boolean can be, use ref
+  - api.yaml: inline member "text" must be named after its type, "string"
   - api.yaml: something.new at provides rest /pets (hint: x)
 `, report)
 }
@@ -371,7 +377,7 @@ func TestFormatViolationLine(t *testing.T) {
 		}, nil)
 
 		assert.Equal(t, `"properties" is not allowed on a map schema at schemas Inventory`, headline)
-		assert.Equal(t, `use it with "type: object"`, explanation)
+		assert.Equal(t, `use it with "type: object" or "type: union"`, explanation)
 	})
 
 	t.Run("schema.key_not_allowed items on a string", func(t *testing.T) {
@@ -415,11 +421,23 @@ func TestFormatViolationLine(t *testing.T) {
 			Code:    "schema.key_not_allowed",
 			Path:    "schemas;Order;properties;payment",
 			Source:  "api.yaml",
-			Details: map[string]string{"key": "properties", "type": "union"},
+			Details: map[string]string{"key": "values", "type": "union"},
 		}, nil)
 
-		assert.Equal(t, `"properties" is not allowed on a union schema at schemas Order properties payment`, headline)
-		assert.Equal(t, `use it with "type: object"`, explanation)
+		assert.Equal(t, `"values" is not allowed on a union schema at schemas Order properties payment`, headline)
+		assert.Equal(t, `use it with "type: map"`, explanation)
+	})
+
+	t.Run("schema.key_not_allowed properties on a string names object and union", func(t *testing.T) {
+		headline, explanation := reports.FormatViolationLine(reports.Violation{
+			Code:    "schema.key_not_allowed",
+			Path:    "schemas;Pet;properties;name",
+			Source:  "api.yaml",
+			Details: map[string]string{"key": "properties", "type": "string"},
+		}, nil)
+
+		assert.Equal(t, `"properties" is not allowed on a string schema at schemas Pet properties name`, headline)
+		assert.Equal(t, `use it with "type: object" or "type: union"`, explanation)
 	})
 
 	t.Run("schema.key_not_allowed beside ref", func(t *testing.T) {
@@ -494,27 +512,39 @@ func TestFormatViolationLine(t *testing.T) {
 		assert.Empty(t, explanation)
 	})
 
-	t.Run("resource.duplicate", func(t *testing.T) {
+	t.Run("file.unrecognized lists what each content format expects", func(t *testing.T) {
 		headline, explanation := reports.FormatViolationLine(reports.Violation{
-			Code:    "resource.duplicate",
-			Path:    "provides;rest;/pets;get;responses;200",
-			Source:  "store.yaml",
-			Details: map[string]string{"resource": "provides GET /pets 200", "declaredIn": "pets.yaml"},
+			Code:        "file.unrecognized",
+			Path:        "",
+			Source:      "contracts/notes.json",
+			ListDetails: map[string][]string{"expected": {"openapi: 3.x", "asyncapi: 3.x"}},
 		}, nil)
 
-		assert.Equal(t, `duplicate resource "provides GET /pets 200", also declared in pets.yaml`, headline)
+		assert.Equal(t, `not a contract file: expected contract: bidirekt or one of openapi: 3.x, asyncapi: 3.x`, headline)
 		assert.Empty(t, explanation)
 	})
 
-	t.Run("resource.duplicate in the same file", func(t *testing.T) {
+	t.Run("resource.duplicate in another file names both places", func(t *testing.T) {
 		headline, explanation := reports.FormatViolationLine(reports.Violation{
 			Code:    "resource.duplicate",
-			Path:    "provides;rest;/pets;get;responses;200",
-			Source:  "pets.yaml",
-			Details: map[string]string{"resource": "provides GET /pets 200", "declaredIn": "pets.yaml"},
+			Path:    "provides;rest;/pets/*;get;responses;200",
+			Source:  "store.yaml",
+			Details: map[string]string{"resource": "GET /pets/* 200", "declaredIn": "api.yaml", "declaredAt": "paths;/pets/{id};get;responses;200"},
 		}, nil)
 
-		assert.Equal(t, `duplicate resource "provides GET /pets 200", declared twice`, headline)
+		assert.Equal(t, `duplicate resource "GET /pets/* 200" at provides rest /pets/* get responses 200, also declared in api.yaml at paths /pets/{id} get responses 200`, headline)
+		assert.Empty(t, explanation)
+	})
+
+	t.Run("resource.duplicate in the same file names both places", func(t *testing.T) {
+		headline, explanation := reports.FormatViolationLine(reports.Violation{
+			Code:    "resource.duplicate",
+			Path:    "paths;/pets/{name};get;responses;200",
+			Source:  "api.yaml",
+			Details: map[string]string{"resource": "GET /pets/* 200", "declaredIn": "api.yaml", "declaredAt": "paths;/pets/{id};get;responses;200"},
+		}, nil)
+
+		assert.Equal(t, `duplicate resource "GET /pets/* 200", declared at paths /pets/{name} get responses 200 and at paths /pets/{id} get responses 200`, headline)
 		assert.Empty(t, explanation)
 	})
 
@@ -533,6 +563,24 @@ func TestFormatViolationLine(t *testing.T) {
 		}, nil)
 
 		assert.Equal(t, `conflicting type for property "$.id" of consumes payments GET /invoices 200: integer here, string in a.yaml`, headline)
+		assert.Empty(t, explanation)
+	})
+
+	t.Run("resource.type_conflict prints a quoted property path without escaping it", func(t *testing.T) {
+		headline, explanation := reports.FormatViolationLine(reports.Violation{
+			Code:   "resource.type_conflict",
+			Path:   "consumes;payments;rest;/invoices;get;responses;200",
+			Source: "b.yaml",
+			Details: map[string]string{
+				"resource":     "consumes payments GET /invoices 200",
+				"property":     `$.owner["first.name"]`,
+				"type":         "integer",
+				"declaredIn":   "a.yaml",
+				"declaredType": "string",
+			},
+		}, nil)
+
+		assert.Equal(t, `conflicting type for property "$.owner["first.name"]" of consumes payments GET /invoices 200: integer here, string in a.yaml`, headline)
 		assert.Empty(t, explanation)
 	})
 
@@ -616,7 +664,7 @@ func TestFormatViolationLine(t *testing.T) {
 			Details: map[string]string{"type": "union"},
 		}, nil)
 
-		assert.Equal(t, `"type: union" needs "members" at schemas Order properties payment: map each key to a ref`, headline)
+		assert.Equal(t, `"type: union" needs "members" at schemas Order properties payment: map each key to a ref or an inline primitive`, headline)
 		assert.Empty(t, explanation)
 	})
 
@@ -676,6 +724,30 @@ func TestFormatViolationLine(t *testing.T) {
 		}, nil)
 
 		assert.Equal(t, `member "card" needs a "ref" to a schema at schemas Order properties payment`, headline)
+		assert.Empty(t, explanation)
+	})
+
+	t.Run("member.inline_not_primitive", func(t *testing.T) {
+		headline, explanation := reports.FormatViolationLine(reports.Violation{
+			Code:    "member.inline_not_primitive",
+			Path:    "schemas;Order;properties;id;members;any",
+			Source:  "api.yaml",
+			Details: map[string]string{"member": "any", "type": "any"},
+		}, nil)
+
+		assert.Equal(t, `member "any" is written inline as any: only string, integer, float, number or boolean can be, use ref`, headline)
+		assert.Empty(t, explanation)
+	})
+
+	t.Run("member.key_not_type", func(t *testing.T) {
+		headline, explanation := reports.FormatViolationLine(reports.Violation{
+			Code:    "member.key_not_type",
+			Path:    "schemas;Order;properties;id;members;text",
+			Source:  "api.yaml",
+			Details: map[string]string{"member": "text", "type": "string"},
+		}, nil)
+
+		assert.Equal(t, `inline member "text" must be named after its type, "string"`, headline)
 		assert.Empty(t, explanation)
 	})
 

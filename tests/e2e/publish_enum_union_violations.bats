@@ -44,7 +44,7 @@ setup() {
   run bidirekt publish ./api_v3.yaml --participant "$API" --version v3
   assert_failure
   assert_output --partial "contract validation failed
-  - ./api_v3.yaml: \"type: union\" needs \"members\" at schemas Order properties payment: map each key to a ref"
+  - ./api_v3.yaml: \"type: union\" needs \"members\" at schemas Order properties payment: map each key to a ref or an inline primitive"
 }
 
 @test "publish shop_api v4 (enum with an empty members list): blocked, members empty" {

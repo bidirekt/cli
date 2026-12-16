@@ -1470,3 +1470,34 @@ func TestFormatNotDeployableReportKeepsABreakItCannotNameUnderItsEndpoint(t *tes
 		})
 	}
 }
+
+func TestFormatNotDeployableReportPrintsAQuotedPropertyPathWithoutEscapingIt(t *testing.T) {
+	results := map[string]reports.CanIDeployResult{
+		"petstore_api": {
+			Trees: endpointsTree(t, endpoints{
+				"/pets/*": {
+					"get": {
+						"200": {
+							{Reason: "property_type_mismatch", Role: "consumer", Details: map[string]string{
+								"property": `$.owner["first.name"]`, "consumerPropertyType": "integer", "providerPropertyType": "string",
+								"consumerName": "petstore_web", "providerName": "petstore_api",
+							}},
+						},
+					},
+				},
+			}),
+		},
+	}
+
+	report, err := reports.FormatNotDeployableReport(paint.For(&bytes.Buffer{}), "petstore_web 2.0.0", "petstore_web", "production", results, restModules)
+
+	require.NoError(t, err)
+	assert.Equal(t, `petstore_web 2.0.0 cannot be deployed to production
+
+petstore_api:
+  "$.owner["first.name"]" — petstore_web reads it as integer, but petstore_api provides string
+    → petstore_web: read it as string
+    → petstore_api: provide it as integer
+      · GET /pets/* response 200 at "$.owner["first.name"]"
+`, report)
+}
