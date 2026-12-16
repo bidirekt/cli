@@ -54,7 +54,7 @@ func TestFormatValidationFailedReportRendersEveryCode(t *testing.T) {
 		{Code: "schema.key_not_allowed", Path: "schemas;Owner;properties;pet", Source: "api.yaml", Details: map[string]string{"key": "type", "type": "ref"}},
 		{Code: "schema.optional_not_allowed", Path: "schemas;Pet;properties;tags;items", Source: "api.yaml", Details: map[string]string{"position": "items"}},
 		{Code: "file.unrecognized", Path: "", Source: "notes.json", ListDetails: map[string][]string{"expected": {"openapi: 3.x"}}},
-		{Code: "resource.duplicate", Path: "provides;rest;/pets/*;get;responses;200", Source: "store.yaml", Details: map[string]string{"resource": "GET /pets/* 200", "declaredIn": "api.yaml", "declaredAt": "paths;/pets/{id};get;responses;200"}},
+		{Code: "resource.duplicate", Path: "provides;rest;/pets/*;get;responses;200", Source: "store.yaml", Details: map[string]string{"resource": "provides GET /pets/* 200", "declaredIn": "api.yaml", "declaredAt": "paths;/pets/{id};get;responses;200"}},
 		{Code: "resource.type_conflict", Path: "consumes;payments;rest;/invoices;get;responses;200", Source: "b.yaml", Details: map[string]string{"resource": "consumes payments GET /invoices 200", "property": "$.id", "type": "integer", "declaredIn": "a.yaml", "declaredType": "string"}},
 		{Code: "schema.duplicate", Path: "schemas;Pet", Source: "schemas.yaml", Details: map[string]string{"schema": "Pet", "declaredIn": "billing.yaml"}},
 		{Code: "schema.unresolved_name", Path: "provides;rest;/pets;get;responses;200", Source: "pets.yaml", Details: map[string]string{"schema": "Pets", "resource": "provides GET /pets 200"}},
@@ -65,7 +65,7 @@ func TestFormatValidationFailedReportRendersEveryCode(t *testing.T) {
 		{Code: "members.duplicate", Path: "schemas;Pet;properties;status;members;2", Source: "api.yaml", Details: map[string]string{"value": "sold"}},
 		{Code: "members.not_text", Path: "schemas;Pet;properties;status;members;1", Source: "api.yaml"},
 		{Code: "member.ref_required", Path: "schemas;Order;properties;payment;members;card", Source: "api.yaml", Details: map[string]string{"member": "card"}},
-		{Code: "member.name_syntax", Path: "schemas;Order;properties;payment;members;card(x)", Source: "api.yaml", Details: map[string]string{"key": "card(x)", "error": `must not contain ".", "[", "]", "{", "}", ";", "(" or ")"`}},
+		{Code: "member.name_syntax", Path: "schemas;Order;properties;payment;members;card;x", Source: "api.yaml", Details: map[string]string{"key": "card;x", "error": `must not contain ";" or control characters`}},
 		{Code: "member.inline_not_primitive", Path: "schemas;Order;properties;id;members;object", Source: "api.yaml", Details: map[string]string{"member": "object", "type": "object"}},
 		{Code: "member.key_not_type", Path: "schemas;Order;properties;id;members;text", Source: "api.yaml", Details: map[string]string{"member": "text", "type": "string"}},
 		{Code: "something.new", Path: "provides;rest;/pets", Source: "api.yaml", Details: map[string]string{"hint": "x"}},
@@ -86,7 +86,7 @@ func TestFormatValidationFailedReportRendersEveryCode(t *testing.T) {
   - api.yaml: "type" is not allowed beside "ref" at schemas Owner properties pet
   - api.yaml: "optional" is not allowed on array items at schemas Pet properties tags items, mark the property that holds the array optional, or use "nullable: true" for an item that may be null
   - notes.json: not a contract file: expected contract: bidirekt or one of openapi: 3.x
-  - store.yaml: duplicate resource "GET /pets/* 200" at provides rest /pets/* get responses 200, also declared in api.yaml at paths /pets/{id} get responses 200
+  - store.yaml: duplicate resource "provides GET /pets/* 200" at provides rest /pets/* get responses 200, also declared in api.yaml at paths /pets/{id} get responses 200
   - b.yaml: conflicting type for property "$.id" of consumes payments GET /invoices 200: integer here, string in a.yaml
   - schemas.yaml: duplicate schema "Pet", also declared in billing.yaml
   - pets.yaml: unresolved schema "Pets" referenced by provides GET /pets 200
@@ -97,7 +97,7 @@ func TestFormatValidationFailedReportRendersEveryCode(t *testing.T) {
   - api.yaml: value "sold" is repeated in "members" at schemas Pet properties status
   - api.yaml: each value in "members" must be non-empty text at schemas Pet properties status
   - api.yaml: member "card" needs a "ref" to a schema at schemas Order properties payment
-  - api.yaml: member key "card(x)" must not contain ".", "[", "]", "{", "}", ";", "(" or ")" at schemas Order properties payment
+  - api.yaml: member key "card;x" must not contain ";" or control characters at schemas Order properties payment
   - api.yaml: member "object" is written inline as object: only string, integer, float, number or boolean can be, use ref
   - api.yaml: inline member "text" must be named after its type, "string"
   - api.yaml: something.new at provides rest /pets (hint: x)
@@ -529,10 +529,10 @@ func TestFormatViolationLine(t *testing.T) {
 			Code:    "resource.duplicate",
 			Path:    "provides;rest;/pets/*;get;responses;200",
 			Source:  "store.yaml",
-			Details: map[string]string{"resource": "GET /pets/* 200", "declaredIn": "api.yaml", "declaredAt": "paths;/pets/{id};get;responses;200"},
+			Details: map[string]string{"resource": "provides GET /pets/* 200", "declaredIn": "api.yaml", "declaredAt": "paths;/pets/{id};get;responses;200"},
 		}, nil)
 
-		assert.Equal(t, `duplicate resource "GET /pets/* 200" at provides rest /pets/* get responses 200, also declared in api.yaml at paths /pets/{id} get responses 200`, headline)
+		assert.Equal(t, `duplicate resource "provides GET /pets/* 200" at provides rest /pets/* get responses 200, also declared in api.yaml at paths /pets/{id} get responses 200`, headline)
 		assert.Empty(t, explanation)
 	})
 
@@ -541,10 +541,10 @@ func TestFormatViolationLine(t *testing.T) {
 			Code:    "resource.duplicate",
 			Path:    "paths;/pets/{name};get;responses;200",
 			Source:  "api.yaml",
-			Details: map[string]string{"resource": "GET /pets/* 200", "declaredIn": "api.yaml", "declaredAt": "paths;/pets/{id};get;responses;200"},
+			Details: map[string]string{"resource": "provides GET /pets/* 200", "declaredIn": "api.yaml", "declaredAt": "paths;/pets/{id};get;responses;200"},
 		}, nil)
 
-		assert.Equal(t, `duplicate resource "GET /pets/* 200", declared at paths /pets/{name} get responses 200 and at paths /pets/{id} get responses 200`, headline)
+		assert.Equal(t, `duplicate resource "provides GET /pets/* 200", declared at paths /pets/{name} get responses 200 and at paths /pets/{id} get responses 200`, headline)
 		assert.Empty(t, explanation)
 	})
 
@@ -754,12 +754,12 @@ func TestFormatViolationLine(t *testing.T) {
 	t.Run("member.name_syntax", func(t *testing.T) {
 		headline, explanation := reports.FormatViolationLine(reports.Violation{
 			Code:    "member.name_syntax",
-			Path:    "schemas;Order;properties;payment;members;card(x)",
+			Path:    "schemas;Order;properties;payment;members;card;x",
 			Source:  "api.yaml",
-			Details: map[string]string{"key": "card(x)", "error": `must not contain ".", "[", "]", "{", "}", ";", "(" or ")"`},
+			Details: map[string]string{"key": "card;x", "error": `must not contain ";" or control characters`},
 		}, nil)
 
-		assert.Equal(t, `member key "card(x)" must not contain ".", "[", "]", "{", "}", ";", "(" or ")" at schemas Order properties payment`, headline)
+		assert.Equal(t, `member key "card;x" must not contain ";" or control characters at schemas Order properties payment`, headline)
 		assert.Empty(t, explanation)
 	})
 
