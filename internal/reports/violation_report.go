@@ -130,6 +130,9 @@ func FormatViolationLine(violation Violation, modules []Module) (headline, expla
 		return "not a contract file: expected contract: bidirekt or one of " + strings.Join(violation.ListDetails["expected"], ", "), ""
 	case "resource.duplicate":
 		declaredAt := At(Location(details["declaredAt"], ""))
+		if details["declaredIn"] == violation.Source && details["declaredAt"] == "" {
+			return fmt.Sprintf("duplicate resource %q, declared twice", details["resource"]), ""
+		}
 		if details["declaredIn"] == violation.Source {
 			return fmt.Sprintf("duplicate resource %q, declared%s and%s", details["resource"], pathAt, declaredAt), ""
 		}

@@ -138,7 +138,7 @@ func writeFieldBlock(report *strings.Builder, counterpart string, block fieldBlo
 			report.WriteString(" at " + propertyPathPhrase(place.property))
 		}
 		if place.argument != "" {
-			fmt.Fprintf(report, " (argument %q)", place.argument)
+			report.WriteString(" (argument " + propertyPathPhrase(place.argument) + ")")
 		}
 		if place.counterpartField != "" && place.counterpartField != block.field {
 			fmt.Fprintf(report, " (%s: %s)", counterpart, place.counterpartField)

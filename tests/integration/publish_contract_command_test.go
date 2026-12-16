@@ -264,6 +264,44 @@ func TestPublishContractCommand(t *testing.T) {
 		})
 	}
 
+	t.Run("publishes an OpenAPI json file passed by name, content verbatim", func(t *testing.T) {
+		httpClient := components.NewHTTPClient()
+		httpClient.UseBroker(brokerURL, "")
+		httpmock.ActivateNonDefault(httpClient.StdClient())
+		defer httpmock.DeactivateAndReset()
+
+		t.Chdir(t.TempDir())
+		const content = `{"openapi":"3.1.0","paths":{"/pets":{"get":{"responses":{"200":{"description":"ok"}}}}}}`
+		require.NoError(t, os.WriteFile("openapi.json", []byte(content), 0o600))
+
+		var capturedBody []byte
+		httpmock.RegisterResponder(http.MethodPost, endpoint,
+			func(req *http.Request) (*http.Response, error) {
+				body, err := io.ReadAll(req.Body)
+				if err != nil {
+					return nil, err
+				}
+				capturedBody = body
+				return httpmock.NewStringResponse(http.StatusOK, `{"message":"contract publish successful"}`), nil
+			})
+
+		command := publish_contract.NewPublishCommand(
+			publish_contract.NewPublishContractClient(httpClient),
+			restModules,
+		)
+		var out, errOut bytes.Buffer
+		command.SetOut(&out)
+		command.SetErr(&errOut)
+		command.SetArgs([]string{"./openapi.json", "--participant", participant, "--version", version})
+
+		err := command.Execute()
+
+		require.NoError(t, err)
+		assert.JSONEq(t, expectedBody(t, [2]string{"./openapi.json", content}), string(capturedBody))
+		assert.Equal(t, participant+" contract publish successful\n", out.String())
+		assert.Empty(t, errOut.String())
+	})
+
 	t.Run("a json file that is not an OpenAPI document is sent and comes back unrecognized", func(t *testing.T) {
 		httpClient := components.NewHTTPClient()
 		httpClient.UseBroker(brokerURL, "")

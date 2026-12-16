@@ -442,6 +442,34 @@ payments (v2, deployed):
 		assert.Empty(t, errOut)
 	})
 
+	t.Run("an OpenAPI json file in the contracts folder is sent verbatim", func(t *testing.T) {
+		t.Chdir(t.TempDir())
+		require.NoError(t, os.MkdirAll("contracts", 0o700))
+		const openAPIContent = `{"openapi":"3.1.0","paths":{"/pets":{"get":{"responses":{"200":{"description":"ok"}}}}}}`
+		openAPI := filepath.Join("contracts", "openapi.json")
+		require.NoError(t, os.WriteFile(openAPI, []byte(openAPIContent), 0o600))
+
+		var capturedBody []byte
+		responder := func(req *http.Request) (*http.Response, error) {
+			body, err := io.ReadAll(req.Body)
+			if err != nil {
+				return nil, err
+			}
+			capturedBody = body
+			return httpmock.NewStringResponse(http.StatusOK, `{"message":"contract validated successfully"}`), nil
+		}
+
+		_, errOut, err := runValidate(t, restModules, responder, openAPI)
+
+		require.NoError(t, err)
+		expectedBody, err := json.Marshal(map[string]any{
+			"contracts": []map[string]string{{"source": openAPI, "content": openAPIContent}},
+		})
+		require.NoError(t, err)
+		assert.JSONEq(t, string(expectedBody), string(capturedBody))
+		assert.Empty(t, errOut)
+	})
+
 	t.Run("no flags and a validation failure prints the violation report on stderr, exits silently non-zero", func(t *testing.T) {
 		file := writeContract(t)
 

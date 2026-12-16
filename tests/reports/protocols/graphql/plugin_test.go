@@ -755,3 +755,28 @@ petstore_api:
       · query pet returns at "$.owner["first.name"]"
 `, report)
 }
+
+func TestFormatNotDeployableReportPrintsABracketedArgumentPathUnescaped(t *testing.T) {
+	results := map[string]reports.CanIDeployResult{
+		"petstore_api": {
+			ParticipantVersion: versionOf("1.4.0"),
+			Trees: operationsTree(t, operations{
+				"query": {
+					"pet": {
+						"returns": {
+							{Reason: "property_missing_in_provider", Role: "consumer", Details: map[string]string{
+								"consumerField": "ReviewsArgs.filter", "property": "$.reviews", "argument": `["user.name"]`, "propertyType": "string",
+								"consumerName": "petstore_web", "providerName": "petstore_api",
+							}},
+						},
+					},
+				},
+			}),
+		},
+	}
+
+	report, err := reports.FormatNotDeployableReport(paint.For(&bytes.Buffer{}), "petstore_web 2.0.0", "petstore_web", "production", results, graphqlModules)
+
+	require.NoError(t, err)
+	assert.Contains(t, report, `      · query pet returns at "$.reviews" (argument "["user.name"]")`+"\n")
+}

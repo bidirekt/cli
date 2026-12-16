@@ -548,6 +548,18 @@ func TestFormatViolationLine(t *testing.T) {
 		assert.Empty(t, explanation)
 	})
 
+	t.Run("resource.duplicate in the same file without declaredAt says declared twice", func(t *testing.T) {
+		headline, explanation := reports.FormatViolationLine(reports.Violation{
+			Code:    "resource.duplicate",
+			Path:    "paths;/pets/{name};get;responses;200",
+			Source:  "api.yaml",
+			Details: map[string]string{"resource": "provides GET /pets/* 200", "declaredIn": "api.yaml"},
+		}, nil)
+
+		assert.Equal(t, `duplicate resource "provides GET /pets/* 200", declared twice`, headline)
+		assert.Empty(t, explanation)
+	})
+
 	t.Run("resource.type_conflict", func(t *testing.T) {
 		headline, explanation := reports.FormatViolationLine(reports.Violation{
 			Code:   "resource.type_conflict",
