@@ -100,8 +100,8 @@ setup() {
   run bidirekt publish ./api_v11.yaml --participant "$API" --version v11
   assert_failure
   assert_output --partial "contract validation failed
-  - ./api_v11.yaml: unknown key \"ref\" at schemas Order properties payment members card
-  - ./api_v11.yaml: member \"card\" is written inline as object: only string, integer, float, number or boolean can be, use ref"
+  - ./api_v11.yaml: unknown key \"ref\" at schemas Order properties payment members card"
+  refute_output --partial "is written inline"
 }
 
 @test "publish shop_api v12 (union member ref to a missing schema): blocked, unresolved ref" {
