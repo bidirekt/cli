@@ -109,7 +109,7 @@ func FormatViolationLine(violation Violation, modules []Module) (headline, expla
 		if details["type"] == "ref" {
 			return fmt.Sprintf(`%q is not allowed beside "ref"%s`, details["key"], pathAt), ""
 		}
-		if rightTypes := typesOwning(details["key"], modules); len(rightTypes) > 0 {
+		if rightTypes := typesOwning(details["key"], details["type"], modules); len(rightTypes) > 0 {
 			return fmt.Sprintf(`%q is not allowed on %s schema%s`, details["key"], withArticle(details["type"]), pathAt),
 				"use it with " + strings.Join(rightTypes, " or ")
 		}
@@ -203,12 +203,13 @@ var typesOwningKey = map[string][]string{
 	"members":    {`"type: enum"`, `"type: union"`},
 }
 
-func typesOwning(key string, modules []Module) []string {
-	types := typesOwningKey[key]
+func typesOwning(key, refusedType string, modules []Module) []string {
+	types := slices.Clone(typesOwningKey[key])
 	for _, module := range modules {
 		types = slices.Concat(types, module.Report.SchemaKeys()[key])
 	}
-	return types
+	refused := fmt.Sprintf(`"type: %s"`, refusedType)
+	return slices.DeleteFunc(types, func(owner string) bool { return owner == refused })
 }
 
 func membersOwnerAt(path, entry string) string {

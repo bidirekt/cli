@@ -428,6 +428,18 @@ func TestFormatViolationLine(t *testing.T) {
 		assert.Equal(t, `use it with "type: map"`, explanation)
 	})
 
+	t.Run("schema.key_not_allowed properties on a union", func(t *testing.T) {
+		headline, explanation := reports.FormatViolationLine(reports.Violation{
+			Code:    "schema.key_not_allowed",
+			Path:    "schemas;Order;properties;payment",
+			Source:  "api.yaml",
+			Details: map[string]string{"key": "properties", "type": "union"},
+		}, nil)
+
+		assert.Equal(t, `"properties" is not allowed on a union schema at schemas Order properties payment`, headline)
+		assert.Equal(t, `use it with "type: object"`, explanation)
+	})
+
 	t.Run("schema.key_not_allowed properties on a string names object and union", func(t *testing.T) {
 		headline, explanation := reports.FormatViolationLine(reports.Violation{
 			Code:    "schema.key_not_allowed",
