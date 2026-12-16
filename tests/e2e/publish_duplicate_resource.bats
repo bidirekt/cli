@@ -73,7 +73,7 @@ setup() {
   run bidirekt publish ./api_schemas.yaml ./api_rest_todos.yaml ./api_rest_todos_trailing_slash.yaml \
     --participant "$API" --version v4
   assert_failure
-  assert_output --partial "./api_rest_todos_trailing_slash.yaml: duplicate resource \"provides GET /todos 200\" at provides rest /todos get responses 200, also declared in ./api_rest_todos.yaml at provides rest /todos get responses 200"
+  assert_output --partial "./api_rest_todos_trailing_slash.yaml: duplicate resource \"provides GET /todos 200\" at provides rest /todos/ get responses 200, also declared in ./api_rest_todos.yaml at provides rest /todos get responses 200"
 }
 
 @test "publish todo_api v5 with the same file passed twice: it is read once" {
