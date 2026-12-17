@@ -150,6 +150,18 @@ func TestFormatViolationLineForOpenAPICodes(t *testing.T) {
 			headline: `allOf declares "id" as string and integer at components schemas Dog`,
 		},
 		{
+			name: "openapi.allof_conflict without property",
+			violation: reports.Violation{Code: "openapi.allof_conflict", Path: "components;schemas;Dog", Source: "openapi.yaml",
+				Details: map[string]string{"property": ""}, ListDetails: map[string][]string{"types": {"string", "integer"}}},
+			headline: `allOf declares string and integer at components schemas Dog`,
+		},
+		{
+			name: "openapi.allof_conflict with reserved characters in the property",
+			violation: reports.Violation{Code: "openapi.allof_conflict", Path: "components;schemas;Dog", Source: "openapi.yaml",
+				Details: map[string]string{"property": `owner.["a.b"]`}, ListDetails: map[string][]string{"types": {"string", "integer"}}},
+			headline: `allOf declares "owner.["a.b"]" as string and integer at components schemas Dog`,
+		},
+		{
 			name: "openapi.provides_rest_conflict",
 			violation: reports.Violation{Code: "openapi.provides_rest_conflict", Path: "provides;rest", Source: "contracts/api.yaml",
 				Details: map[string]string{"openapi": "contracts/openapi.json"}},

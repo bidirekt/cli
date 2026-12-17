@@ -33,7 +33,11 @@ func (this Plugin) ViolationLine(violation reports.Violation) (headline, explana
 	case "openapi.endpoint_segment":
 		return fmt.Sprintf("path %q has segment %q, which is neither text nor a whole {parameter}", details["endpoint"], details["segment"]), "", true
 	case "openapi.allof_conflict":
-		return fmt.Sprintf("allOf declares %q as %s%s", details["property"], strings.Join(violation.ListDetails["types"], " and "), pathAt), "", true
+		types := strings.Join(violation.ListDetails["types"], " and ")
+		if property := details["property"]; property != "" {
+			return fmt.Sprintf(`allOf declares "%s" as %s%s`, property, types, pathAt), "", true
+		}
+		return fmt.Sprintf("allOf declares %s%s", types, pathAt), "", true
 	case "openapi.provides_rest_conflict":
 		return fmt.Sprintf("provides.rest conflicts with the OpenAPI %s, which is this provider's REST contract", details["openapi"]), "", true
 	default:
