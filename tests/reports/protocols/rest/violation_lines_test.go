@@ -162,6 +162,11 @@ func TestFormatViolationLineForOpenAPICodes(t *testing.T) {
 			headline: `allOf declares "owner.["a.b"]" as string and integer at components schemas Dog`,
 		},
 		{
+			name:      "openapi.allof_too_complex",
+			violation: reports.Violation{Code: "openapi.allof_too_complex", Path: "components;schemas;A1;properties;q;allOf", Source: "openapi.yaml"},
+			headline:  `allOf intersections grow without bound at components schemas A1 properties q allOf: simplify the recursive allOf`,
+		},
+		{
 			name: "openapi.provides_rest_conflict",
 			violation: reports.Violation{Code: "openapi.provides_rest_conflict", Path: "provides;rest", Source: "contracts/api.yaml",
 				Details: map[string]string{"openapi": "contracts/openapi.json"}},

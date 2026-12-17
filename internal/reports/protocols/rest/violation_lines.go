@@ -38,6 +38,8 @@ func (this Plugin) ViolationLine(violation reports.Violation) (headline, explana
 			return fmt.Sprintf("allOf declares %s as %s%s", reports.Quoted(property), types, pathAt), "", true
 		}
 		return fmt.Sprintf("allOf declares %s%s", types, pathAt), "", true
+	case "openapi.allof_too_complex":
+		return fmt.Sprintf("allOf intersections grow without bound%s: simplify the recursive allOf", pathAt), "", true
 	case "openapi.provides_rest_conflict":
 		return fmt.Sprintf("provides.rest conflicts with the OpenAPI %s, which is this provider's REST contract", details["openapi"]), "", true
 	default:
