@@ -1052,3 +1052,9 @@ func (this topicsProtocol) SchemaKeys() map[string][]string {
 		"members":    {`"type: topic"`},
 	}
 }
+
+func TestQuotedWrapsTheTextInDoubleQuotesWithoutEscapingIt(t *testing.T) {
+	assert.Equal(t, `"pets[].name"`, reports.Quoted("pets[].name"))
+	assert.Equal(t, `"say "hi" \ café"`, reports.Quoted(`say "hi" \ café`))
+	assert.Equal(t, `""`, reports.Quoted(""))
+}

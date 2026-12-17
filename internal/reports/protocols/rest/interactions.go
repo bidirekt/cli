@@ -84,5 +84,5 @@ func propertyPathPhrase(path string) string {
 	if path == "$" {
 		return "the body"
 	}
-	return `"` + path + `"`
+	return reports.Quoted(path)
 }

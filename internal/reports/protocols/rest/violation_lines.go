@@ -35,7 +35,7 @@ func (this Plugin) ViolationLine(violation reports.Violation) (headline, explana
 	case "openapi.allof_conflict":
 		types := strings.Join(violation.ListDetails["types"], " and ")
 		if property := details["property"]; property != "" {
-			return fmt.Sprintf(`allOf declares "%s" as %s%s`, property, types, pathAt), "", true
+			return fmt.Sprintf("allOf declares %s as %s%s", reports.Quoted(property), types, pathAt), "", true
 		}
 		return fmt.Sprintf("allOf declares %s%s", types, pathAt), "", true
 	case "openapi.provides_rest_conflict":

@@ -48,7 +48,7 @@ func toFieldBlock(checked checkedOperation, interaction string, contractBreak re
 
 	return fieldBlock{
 		fieldBlockKey: fieldBlockKey{
-			field:             cmp.Or(checkedField, otherField, propertyPathPhrase(property.path)),
+			field:             cmp.Or(checkedField, otherField, reports.Quoted(property.path)),
 			reason:            contractBreak.Reason,
 			consumerType:      details["consumerPropertyType"],
 			providerType:      details["providerPropertyType"],
@@ -135,10 +135,10 @@ func writeFieldBlock(report *strings.Builder, counterpart string, block fieldBlo
 		fmt.Fprintf(report, "      · %s %s", place.operation, place.interaction)
 		// The broker places every break of the arguments at "$" and names the argument.
 		if place.interaction != "arguments" {
-			report.WriteString(" at " + propertyPathPhrase(place.property))
+			report.WriteString(" at " + reports.Quoted(place.property))
 		}
 		if place.argument != "" {
-			report.WriteString(" (argument " + propertyPathPhrase(place.argument) + ")")
+			report.WriteString(" (argument " + reports.Quoted(place.argument) + ")")
 		}
 		if place.counterpartField != "" && place.counterpartField != block.field {
 			fmt.Fprintf(report, " (%s: %s)", counterpart, place.counterpartField)

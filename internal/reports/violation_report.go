@@ -139,15 +139,15 @@ func FormatViolationLine(violation Violation, modules []Module) (headline, expla
 		return fmt.Sprintf("duplicate resource %q%s, also declared in %s%s", details["resource"], pathAt, details["declaredIn"], declaredAt), ""
 	case "resource.type_conflict":
 		if details["values"] != "" {
-			return fmt.Sprintf("conflicting values for property \"%s\" of %s: [%s] here, [%s] in %s",
-				details["property"], details["resource"], details["values"], details["declaredValues"], details["declaredIn"]), ""
+			return fmt.Sprintf("conflicting values for property %s of %s: [%s] here, [%s] in %s",
+				Quoted(details["property"]), details["resource"], details["values"], details["declaredValues"], details["declaredIn"]), ""
 		}
 		if details["arguments"] != "" || details["declaredArguments"] != "" {
-			return fmt.Sprintf("conflicting arguments for property \"%s\" of %s: %s here, %s in %s",
-				details["property"], details["resource"], cmp.Or(details["arguments"], "none"), cmp.Or(details["declaredArguments"], "none"), details["declaredIn"]), ""
+			return fmt.Sprintf("conflicting arguments for property %s of %s: %s here, %s in %s",
+				Quoted(details["property"]), details["resource"], cmp.Or(details["arguments"], "none"), cmp.Or(details["declaredArguments"], "none"), details["declaredIn"]), ""
 		}
-		return fmt.Sprintf("conflicting type for property \"%s\" of %s: %s here, %s in %s",
-			details["property"], details["resource"], details["type"], details["declaredType"], details["declaredIn"]), ""
+		return fmt.Sprintf("conflicting type for property %s of %s: %s here, %s in %s",
+			Quoted(details["property"]), details["resource"], details["type"], details["declaredType"], details["declaredIn"]), ""
 	case "schema.duplicate":
 		if details["declaredIn"] == violation.Source {
 			return fmt.Sprintf("duplicate schema %q, declared twice", details["schema"]), ""
@@ -247,6 +247,11 @@ func Location(path, quoted string) string {
 	}
 
 	return strings.ReplaceAll(strings.TrimSuffix(path, ";"+quoted), ";", " ")
+}
+
+// Quoted never escapes like %q: the reader sees the name exactly as declared.
+func Quoted(text string) string {
+	return `"` + text + `"`
 }
 
 func At(location string) string {

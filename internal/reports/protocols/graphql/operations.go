@@ -32,7 +32,3 @@ func splitFieldBlocks(checked checkedOperation, interactions map[string][]report
 	}
 	return blocks, remaining
 }
-
-func propertyPathPhrase(path string) string {
-	return `"` + path + `"`
-}
