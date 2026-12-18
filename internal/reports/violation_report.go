@@ -175,17 +175,17 @@ func FormatViolationLine(violation Violation, modules []Module) (headline, expla
 		}
 		return `"members" is empty` + membersAt + `: list at least one value`, ""
 	case "members.duplicate":
-		return fmt.Sprintf(`value %q is repeated in "members"%s`, details["value"], membersOwnerAt(violation.Path, lastSegment(violation.Path))), ""
+		return fmt.Sprintf(`value %q is repeated in "members"%s`, details["value"], MembersOwnerAt(violation.Path, lastSegment(violation.Path))), ""
 	case "members.not_text":
-		return `each value in "members" must be non-empty text` + membersOwnerAt(violation.Path, lastSegment(violation.Path)), ""
+		return `each value in "members" must be non-empty text` + MembersOwnerAt(violation.Path, lastSegment(violation.Path)), ""
 	case "member.ref_required":
-		return fmt.Sprintf(`member %q needs a "ref" to a schema%s`, details["member"], membersOwnerAt(violation.Path, details["member"])), ""
+		return fmt.Sprintf(`member %q needs a "ref" to a schema%s`, details["member"], MembersOwnerAt(violation.Path, details["member"])), ""
 	case "member.inline_not_primitive":
-		return fmt.Sprintf("member %q is written inline as %s: only string, integer, float, number or boolean can be, use ref", details["member"], details["type"]), ""
+		return fmt.Sprintf("member %q is written inline as %s%s: only string, integer, float, number or boolean can be, use ref", details["member"], details["type"], MembersOwnerAt(violation.Path, details["member"])), ""
 	case "member.key_not_type":
-		return fmt.Sprintf("inline member %q must be named after its type, %q", details["member"], details["type"]), ""
+		return fmt.Sprintf("inline member %q must be named after its type, %q%s", details["member"], details["type"], MembersOwnerAt(violation.Path, details["member"])), ""
 	case "member.name_syntax":
-		return fmt.Sprintf(`member key %q %s%s`, details["key"], details["error"], membersOwnerAt(violation.Path, details["key"])), ""
+		return fmt.Sprintf(`member key %q %s%s`, details["key"], details["error"], MembersOwnerAt(violation.Path, details["key"])), ""
 	default:
 		for _, module := range modules {
 			if headline, explanation, known := module.Report.ViolationLine(violation); known {
@@ -212,7 +212,7 @@ func typesOwning(key, refusedType string, modules []Module) []string {
 	return slices.DeleteFunc(types, func(owner string) bool { return owner == refused })
 }
 
-func membersOwnerAt(path, entry string) string {
+func MembersOwnerAt(path, entry string) string {
 	return At(Location(strings.TrimSuffix(path, ";members;"+entry), ""))
 }
 
