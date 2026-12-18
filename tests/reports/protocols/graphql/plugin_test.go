@@ -724,3 +724,59 @@ func TestFormatNotDeployableReportFailsOnAnOperationsTreeItCannotParse(t *testin
 
 	require.ErrorContains(t, err, "cannot parse the operations of petstore_api")
 }
+
+func TestFormatNotDeployableReportPrintsAQuotedPropertyPathWithoutEscapingIt(t *testing.T) {
+	results := map[string]reports.CanIDeployResult{
+		"petstore_api": {
+			Trees: operationsTree(t, operations{
+				"query": {
+					"pet": {
+						"returns": {
+							{Reason: "property_type_mismatch", Role: "consumer", Details: map[string]string{
+								"property": `$.owner["first.name"]`, "consumerPropertyType": "integer", "providerPropertyType": "string",
+								"consumerName": "petstore_web", "providerName": "petstore_api",
+							}},
+						},
+					},
+				},
+			}),
+		},
+	}
+
+	report, err := reports.FormatNotDeployableReport(paint.For(&bytes.Buffer{}), "petstore_web 2.0.0", "petstore_web", "production", results, graphqlModules)
+
+	require.NoError(t, err)
+	assert.Equal(t, `petstore_web 2.0.0 cannot be deployed to production
+
+petstore_api:
+  "$.owner["first.name"]" — petstore_web reads it as integer, but petstore_api provides string
+    → petstore_web: read it as string
+    → petstore_api: provide it as integer
+      · query pet returns at "$.owner["first.name"]"
+`, report)
+}
+
+func TestFormatNotDeployableReportPrintsABracketedArgumentPathUnescaped(t *testing.T) {
+	results := map[string]reports.CanIDeployResult{
+		"petstore_api": {
+			ParticipantVersion: versionOf("1.4.0"),
+			Trees: operationsTree(t, operations{
+				"query": {
+					"pet": {
+						"returns": {
+							{Reason: "property_missing_in_provider", Role: "consumer", Details: map[string]string{
+								"consumerField": "ReviewsArgs.filter", "property": "$.reviews", "argument": `["user.name"]`, "propertyType": "string",
+								"consumerName": "petstore_web", "providerName": "petstore_api",
+							}},
+						},
+					},
+				},
+			}),
+		},
+	}
+
+	report, err := reports.FormatNotDeployableReport(paint.For(&bytes.Buffer{}), "petstore_web 2.0.0", "petstore_web", "production", results, graphqlModules)
+
+	require.NoError(t, err)
+	assert.Contains(t, report, `      · query pet returns at "$.reviews" (argument "["user.name"]")`+"\n")
+}

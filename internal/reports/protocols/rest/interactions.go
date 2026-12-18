@@ -3,7 +3,6 @@ package rest
 import (
 	"maps"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/bidirekt/cli/internal/reports"
@@ -85,5 +84,5 @@ func propertyPathPhrase(path string) string {
 	if path == "$" {
 		return "the body"
 	}
-	return strconv.Quote(path)
+	return reports.Quoted(path)
 }

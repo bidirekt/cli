@@ -1,3 +1,4 @@
+contract: bidirekt
 schemas:
   Message:
     type: object

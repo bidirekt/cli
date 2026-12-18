@@ -141,6 +141,17 @@ func TestFormatViolationLine(t *testing.T) {
 			explanation: `write the field name only; arguments go in "arguments"`,
 		},
 		{
+			name: "member.inline_not_allowed",
+			violation: reports.Violation{Code: "member.inline_not_allowed", Path: "schemas;Pet;properties;id;members;string", Source: "contracts/web.yaml",
+				Details: map[string]string{"member": "string"}},
+			headline: `GraphQL has no unions of scalars: member "string" needs a ref`,
+		},
+		{
+			name:      "schema.any_not_allowed",
+			violation: reports.Violation{Code: "schema.any_not_allowed", Path: "schemas;Pet;properties;metadata;type", Source: "contracts/web.yaml"},
+			headline:  `"type: any" is not allowed in a schema GraphQL reaches`,
+		},
+		{
 			name: "schema.key_not_allowed with name on a string schema points to the types that take it",
 			violation: reports.Violation{Code: "schema.key_not_allowed", Path: "schemas;Pet;properties;bornAt", Source: "contracts/web.yaml",
 				Details: map[string]string{"key": "name", "type": "string"}},

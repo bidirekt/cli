@@ -1,3 +1,4 @@
+contract: bidirekt
 provides:
   rest:
     "/orders/*":
@@ -15,7 +16,7 @@ schemas:
       payment:
         type: union
         members:
-          card(x):
+          card;x:
             ref: CardPayment
           pix:
             ref: PixPayment

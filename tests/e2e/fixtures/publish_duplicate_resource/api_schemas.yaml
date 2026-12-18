@@ -1,3 +1,4 @@
+contract: bidirekt
 schemas:
   Todo:
     type: object

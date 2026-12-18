@@ -134,7 +134,7 @@ func TestPublishAndValidateHelpNameEveryContractFileType(t *testing.T) {
 			execution := executeRoot(t, components.New(), command, "--help")
 
 			require.NoError(t, execution.err)
-			assert.Contains(t, execution.stdout, "A contract file ends in one of .yaml, .yml, .graphql, .graphqls, .gql. A folder must be named contracts, like contracts/ or api/contracts/, and every contract file inside it is read, subfolders included. With no argument, the contracts/ folder here is read.")
+			assert.Contains(t, execution.stdout, "A contract file ends in one of .yaml, .yml, .json, .graphql, .graphqls, .gql. A folder must be named contracts, like contracts/ or api/contracts/, and every contract file inside it is read, subfolders included. With no argument, the contracts/ folder here is read.")
 		})
 	}
 }

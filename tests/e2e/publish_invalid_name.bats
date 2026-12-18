@@ -28,25 +28,21 @@ setup() {
   assert_success
 }
 
-@test "publish todo_api v2 (property user.name): blocked, invalid property name" {
+@test "publish todo_api v2 (property user.name): accepted" {
   run bidirekt publish ./api_v2.yaml --participant "$API" --version v2
-  assert_failure
-  assert_output --partial "contract validation failed
-  - ./api_v2.yaml: invalid property name \"user.name\" at schemas Pet properties, must not contain \".\", \"[\", \"]\", \"{\", \"}\", \";\", \"(\" or \")\""
+  assert_success
 }
 
-@test "publish todo_api v3 (property tags[]): blocked, invalid property name" {
+@test "publish todo_api v3 (property tags[]): accepted" {
   run bidirekt publish ./api_v3.yaml --participant "$API" --version v3
-  assert_failure
-  assert_output --partial "contract validation failed
-  - ./api_v3.yaml: invalid property name \"tags[]\" at schemas Pet properties, must not contain \".\", \"[\", \"]\", \"{\", \"}\", \";\", \"(\" or \")\""
+  assert_success
 }
 
 @test "publish todo_api v4 (property a;b): blocked, invalid property name" {
   run bidirekt publish ./api_v4.yaml --participant "$API" --version v4
   assert_failure
   assert_output --partial "contract validation failed
-  - ./api_v4.yaml: invalid property name \"a;b\" at schemas Pet properties, must not contain \".\", \"[\", \"]\", \"{\", \"}\", \";\", \"(\" or \")\""
+  - ./api_v4.yaml: invalid property name \"a;b\" at schemas Pet properties, must not contain \";\" or control characters"
 }
 
 @test "publish todo_api v5 (empty property name): blocked, invalid property name" {
@@ -60,12 +56,10 @@ setup() {
   run bidirekt publish ./api_v6.yaml --participant "$API" --version v6
   assert_failure
   assert_output --partial "contract validation failed
-  - ./api_v6.yaml: invalid property name \"a\\tb\" at schemas Pet properties, must not contain control characters"
+  - ./api_v6.yaml: invalid property name \"a\\tb\" at schemas Pet properties, must not contain \";\" or control characters"
 }
 
-@test "publish todo_api v7 (schema Pet.v2): blocked, invalid schema name" {
+@test "publish todo_api v7 (schema Pet.v2): accepted" {
   run bidirekt publish ./api_v7.yaml --participant "$API" --version v7
-  assert_failure
-  assert_output --partial "contract validation failed
-  - ./api_v7.yaml: invalid schema name \"Pet.v2\" at schemas, must not contain \".\", \"[\", \"]\", \"{\", \"}\", \";\", \"(\" or \")\""
+  assert_success
 }

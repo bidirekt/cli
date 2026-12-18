@@ -297,9 +297,9 @@ func TestToContractFilesFails(t *testing.T) {
 		t.Chdir(t.TempDir())
 		writeFiles(t, map[string]string{"contracts/README.md": "# contracts\n"})
 
-		files, err := contractfiles.ToContractFiles([]string{"contracts"}, []string{".graphql", ".graphqls", ".gql"})
+		files, err := contractfiles.ToContractFiles([]string{"contracts"}, []string{".json", ".graphql", ".graphqls", ".gql"})
 
-		require.EqualError(t, err, `no contract files (.yaml, .yml, .graphql, .graphqls, .gql) in folder: "contracts"`)
+		require.EqualError(t, err, `no contract files (.yaml, .yml, .json, .graphql, .graphqls, .gql) in folder: "contracts"`)
 		assert.Nil(t, files)
 	})
 
