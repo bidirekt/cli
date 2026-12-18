@@ -98,8 +98,8 @@ func TestFormatValidationFailedReportRendersEveryCode(t *testing.T) {
   - api.yaml: each value in "members" must be non-empty text at schemas Pet properties status
   - api.yaml: member "card" needs a "ref" to a schema at schemas Order properties payment
   - api.yaml: member key "card;x" must not contain ";" or control characters at schemas Order properties payment
-  - api.yaml: member "object" is written inline as object: only string, integer, float, number or boolean can be, use ref
-  - api.yaml: inline member "text" must be named after its type, "string"
+  - api.yaml: member "object" is written inline as object at schemas Order properties id: only string, integer, float, number or boolean can be, use ref
+  - api.yaml: inline member "text" must be named after its type, "string" at schemas Order properties id
   - api.yaml: something.new at provides rest /pets (hint: x)
 `, report)
 }
@@ -759,7 +759,7 @@ func TestFormatViolationLine(t *testing.T) {
 			Details: map[string]string{"member": "any", "type": "any"},
 		}, nil)
 
-		assert.Equal(t, `member "any" is written inline as any: only string, integer, float, number or boolean can be, use ref`, headline)
+		assert.Equal(t, `member "any" is written inline as any at schemas Order properties id: only string, integer, float, number or boolean can be, use ref`, headline)
 		assert.Empty(t, explanation)
 	})
 
@@ -771,7 +771,7 @@ func TestFormatViolationLine(t *testing.T) {
 			Details: map[string]string{"member": "text", "type": "string"},
 		}, nil)
 
-		assert.Equal(t, `inline member "text" must be named after its type, "string"`, headline)
+		assert.Equal(t, `inline member "text" must be named after its type, "string" at schemas Order properties id`, headline)
 		assert.Empty(t, explanation)
 	})
 

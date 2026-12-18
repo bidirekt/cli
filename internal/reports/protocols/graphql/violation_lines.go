@@ -48,9 +48,9 @@ func (this Plugin) ViolationLine(violation reports.Violation) (headline, explana
 		return fmt.Sprintf("graph %q conflicts with graph %q declared in %s%s", details["graph"], details["declared"], details["declaredIn"], graphAt),
 			"a contract belongs to one graph: declare the same name in every file", true
 	case "member.inline_not_allowed":
-		return fmt.Sprintf("GraphQL has no unions of scalars: member %q needs a ref", details["member"]), "", true
+		return fmt.Sprintf("GraphQL has no unions of scalars: member %q needs a ref%s", details["member"], reports.MembersOwnerAt(violation.Path, details["member"])), "", true
 	case "schema.any_not_allowed":
-		return `"type: any" is not allowed in a schema GraphQL reaches`, "", true
+		return `"type: any" is not allowed in a schema GraphQL reaches` + reports.At(reports.Location(violation.Path, "type")), "", true
 	case "operation.name_syntax":
 		return fmt.Sprintf("invalid GraphQL field name %q%s", details["name"], reports.At(reports.Location(violation.Path, details["name"]))),
 			`write the field name only; arguments go in "arguments"`, true
