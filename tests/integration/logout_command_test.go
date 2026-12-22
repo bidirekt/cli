@@ -73,20 +73,20 @@ func TestLogoutCommand(t *testing.T) {
 		out, errOut, err := executeLogout(t)
 
 		require.NoError(t, err)
-		assert.Equal(t, "Signed out of "+acmeURL+" (profile default). The key is still valid — revoke it at "+acmeURL+"/profile\n", out)
+		assert.Equal(t, "Signed out of "+acmeURL+" (profile default). The key is still valid — revoke it in the Bidirekt admin (Profile)\n", out)
 		assert.Empty(t, errOut)
 		assert.JSONEq(t, `{"profiles":{`+
 			`"default":{"brokerUrl":"`+acmeURL+`"},`+
 			`"globex":{"brokerUrl":"`+globexURL+`","apiKey":"`+globexKey+`"}}}`, readConfigFile(t, configFilePath))
 	})
 
-	t.Run("--profile selects the profile and the revoke URL drops the trailing slash", func(t *testing.T) {
+	t.Run("--profile selects the profile", func(t *testing.T) {
 		configFilePath := isolateConfigFile(t, bothSigned)
 
 		out, _, err := executeLogout(t, "--profile", "globex")
 
 		require.NoError(t, err)
-		assert.Equal(t, "Signed out of "+globexURL+" (profile globex). The key is still valid — revoke it at http://localhost:8080/profile\n", out)
+		assert.Equal(t, "Signed out of "+globexURL+" (profile globex). The key is still valid — revoke it in the Bidirekt admin (Profile)\n", out)
 		assert.JSONEq(t, `{"profiles":{`+
 			`"default":{"brokerUrl":"`+acmeURL+`","apiKey":"`+acmeKey+`"},`+
 			`"globex":{"brokerUrl":"`+globexURL+`"}}}`, readConfigFile(t, configFilePath))
@@ -113,7 +113,7 @@ func TestLogoutCommand(t *testing.T) {
 		out, _, err := executeLogout(t)
 
 		require.NoError(t, err)
-		assert.Equal(t, "Signed out of https://bob:xxxxx@broker.acme.internal/ (profile default). The key is still valid — revoke it at https://bob:xxxxx@broker.acme.internal/profile\n", out)
+		assert.Equal(t, "Signed out of https://bob:xxxxx@broker.acme.internal/ (profile default). The key is still valid — revoke it in the Bidirekt admin (Profile)\n", out)
 		assert.NotContains(t, out, "hunter2")
 		assert.NotContains(t, out, acmeKey)
 	})

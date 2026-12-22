@@ -121,7 +121,7 @@ func TestLoginCommand(t *testing.T) {
 		assert.Equal(t, 1, execution.calls)
 		assert.Equal(t, "Bearer "+acmeKey, execution.authorization)
 		assert.Equal(t, "Signed in to "+acmeURL+" as profile acme\n", execution.stdout)
-		assert.Equal(t, "Profile [default]: Broker URL: Create an API key at "+acmeURL+"/profile/api-keys/new and paste it here.\nAPI key: \n", execution.stderr)
+		assert.Equal(t, "Profile [default]: Broker URL: Create an API key in the Bidirekt admin (Profile → API keys) and paste it here.\nAPI key: \n", execution.stderr)
 		assert.JSONEq(t, `{"profiles":{"globex":{"brokerUrl":"`+globexURL+`","apiKey":"bdk_globex"},"acme":{"brokerUrl":"`+acmeURL+`","apiKey":"`+acmeKey+`"}}}`, readConfigFile(t, configFilePath))
 	})
 
@@ -142,7 +142,7 @@ func TestLoginCommand(t *testing.T) {
 		execution := executeLogin(t, signInAcme("\n", "--profile", "acme"))
 
 		require.NoError(t, execution.err)
-		assert.Equal(t, "Broker URL ["+acmeURL+"/]: Create an API key at "+acmeURL+"/profile/api-keys/new and paste it here.\nAPI key: \n", execution.stderr)
+		assert.Equal(t, "Broker URL ["+acmeURL+"/]: Create an API key in the Bidirekt admin (Profile → API keys) and paste it here.\nAPI key: \n", execution.stderr)
 		assert.JSONEq(t, `{"profiles":{"acme":{"brokerUrl":"`+acmeURL+`/","apiKey":"`+acmeKey+`"}}}`, readConfigFile(t, configFilePath))
 	})
 
@@ -155,13 +155,13 @@ func TestLoginCommand(t *testing.T) {
 		assert.True(t, strings.HasPrefix(execution.stderr, `Broker URL: invalid broker URL "broker.acme.com" — use http:// or https:// followed by a host`+"\nBroker URL: "))
 	})
 
-	t.Run("replacing a different key warns that the previous one is still valid at the previous URL", func(t *testing.T) {
+	t.Run("replacing a different key warns that the previous one is still valid", func(t *testing.T) {
 		isolateConfigFile(t, `{"profiles":{"acme":{"brokerUrl":"`+globexURL+`/","apiKey":"`+previousKey+`"}}}`)
 
 		execution := executeLogin(t, signInAcme(acmeURL+"\n", "--profile", "acme"))
 
 		require.NoError(t, execution.err)
-		assert.True(t, strings.HasSuffix(execution.stderr, "the previous key is still valid — revoke it at "+globexURL+"/profile\n"))
+		assert.True(t, strings.HasSuffix(execution.stderr, "the previous key is still valid — revoke it in the Bidirekt admin (Profile)\n"))
 	})
 
 	t.Run("signing in again with the same key does not warn", func(t *testing.T) {

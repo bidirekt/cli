@@ -2,7 +2,6 @@ package logout
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/bidirekt/cli/internal/components"
 	"github.com/spf13/cobra"
@@ -59,7 +58,7 @@ func signOut(command *cobra.Command, configFile components.ConfigFile, profileNa
 		return err
 	}
 
-	_, err := fmt.Fprintf(command.OutOrStdout(), "Signed out of %s (profile %s). The key is still valid — revoke it at %s/profile\n",
-		components.RedactedURL(brokerURL), profileName, components.RedactedURL(strings.TrimSuffix(brokerURL, "/")))
+	_, err := fmt.Fprintf(command.OutOrStdout(), "Signed out of %s (profile %s). The key is still valid — revoke it in the Bidirekt admin (Profile)\n",
+		components.RedactedURL(brokerURL), profileName)
 	return err
 }

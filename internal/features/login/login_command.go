@@ -62,7 +62,7 @@ func NewLoginCommand(config *components.Config, client *LoginClient, isTerminal 
 			return err
 		}
 
-		if _, err := fmt.Fprintf(stderr, "Create an API key at %s and paste it here.\n", link(brokerURL, "/profile/api-keys/new")); err != nil {
+		if _, err := fmt.Fprintln(stderr, "Create an API key in the Bidirekt admin (Profile → API keys) and paste it here."); err != nil {
 			return err
 		}
 		if _, err := fmt.Fprint(stderr, "API key: "); err != nil {
@@ -118,7 +118,7 @@ func NewLoginCommand(config *components.Config, client *LoginClient, isTerminal 
 func warnAfterSignIn(stderr io.Writer, config *components.Config, previous components.Profile, apiKey string) error {
 	var warnings []string
 	if previous.APIKey != "" && previous.APIKey != apiKey {
-		warnings = append(warnings, "the previous key is still valid — revoke it at "+link(previous.BrokerURL, "/profile"))
+		warnings = append(warnings, "the previous key is still valid — revoke it in the Bidirekt admin (Profile)")
 	}
 	switch {
 	case config.BrokerURL != "" && config.APIKey != "":
@@ -139,8 +139,4 @@ func warnAfterSignIn(stderr io.Writer, config *components.Config, previous compo
 
 func onlyOneEnvironmentVariableWarning(set, missing string) string {
 	return fmt.Sprintf("%s is set but %s is not — commands will fail until you set %s too, or unset %s", set, missing, missing, set)
-}
-
-func link(brokerURL, path string) string {
-	return components.RedactedURL(strings.TrimSuffix(brokerURL, "/")) + path
 }

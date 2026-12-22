@@ -1,13 +1,9 @@
 package components
 
-import "strings"
-
-type ForbiddenError struct {
-	BrokerURL string
-}
+type ForbiddenError struct{}
 
 func (this ForbiddenError) Error() string {
-	return "the API key can't do this — check its permission at " + strings.TrimSuffix(this.BrokerURL, "/") + "/profile"
+	return "the API key can't do this — check its permission in the Bidirekt admin (Profile)"
 }
 
 func (this ForbiddenError) UserText() string {
