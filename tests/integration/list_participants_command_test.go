@@ -111,7 +111,7 @@ func TestListParticipantsCommand(t *testing.T) {
 		err    error
 	}{
 		{name: "a 401 returns NotSignedInError", status: http.StatusUnauthorized, err: components.NotSignedInError{BrokerURL: brokerURL}},
-		{name: "a 403 returns ForbiddenError", status: http.StatusForbidden, err: components.ForbiddenError{BrokerURL: brokerURL}},
+		{name: "a 403 returns ForbiddenError", status: http.StatusForbidden, err: components.ForbiddenError{}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			httpClient := components.NewHTTPClient()

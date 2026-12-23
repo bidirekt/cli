@@ -147,15 +147,8 @@ func TestHTTPClientExplainAuthFailuresTurnsA401AndA403IntoTheirErrors(t *testing
 			name:      "a 403",
 			status:    http.StatusForbidden,
 			brokerURL: "https://broker.acme.internal",
-			err:       components.ForbiddenError{BrokerURL: "https://broker.acme.internal"},
-			text:      "the API key can't do this — check its permission at https://broker.acme.internal/profile",
-		},
-		{
-			name:      "a 403 from a URL with a trailing slash",
-			status:    http.StatusForbidden,
-			brokerURL: "https://broker.acme.internal/",
-			err:       components.ForbiddenError{BrokerURL: "https://broker.acme.internal/"},
-			text:      "the API key can't do this — check its permission at https://broker.acme.internal/profile",
+			err:       components.ForbiddenError{},
+			text:      "the API key can't do this — check its permission in the Bidirekt admin (Profile)",
 		},
 		{
 			name:      "a 401 with the password hidden",

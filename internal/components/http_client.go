@@ -58,7 +58,7 @@ func (this *HTTPClient) ExplainAuthFailures(brokerURL string) {
 		case http.StatusUnauthorized:
 			return NotSignedInError{BrokerURL: broker}
 		case http.StatusForbidden:
-			return ForbiddenError{BrokerURL: broker}
+			return ForbiddenError{}
 		default:
 			return nil
 		}

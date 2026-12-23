@@ -580,8 +580,8 @@ func TestAuthFailuresPrintOnlyTheirHint(t *testing.T) {
 		{status: http.StatusUnauthorized, hint: func(brokerURL string) string {
 			return "not signed in to " + brokerURL + ` — run "bidirekt login" or set BIDIREKT_BROKER_URL and BIDIREKT_API_KEY`
 		}},
-		{status: http.StatusForbidden, hint: func(brokerURL string) string {
-			return "the API key can't do this — check its permission at " + brokerURL + "/profile"
+		{status: http.StatusForbidden, hint: func(string) string {
+			return "the API key can't do this — check its permission in the Bidirekt admin (Profile)"
 		}},
 	}
 	commands := [][]string{
@@ -733,7 +733,7 @@ func TestLogoutIsListedAndNeverCallsTheBroker(t *testing.T) {
 	require.NoError(t, help.err)
 	assert.Contains(t, help.stdout, "logout")
 	require.NoError(t, logout.err)
-	assert.Equal(t, "Signed out of "+broker.url+" (profile acme). The key is still valid — revoke it at "+broker.url+"/profile\n", logout.stdout)
+	assert.Equal(t, "Signed out of "+broker.url+" (profile acme). The key is still valid — revoke it in the Bidirekt admin (Profile)\n", logout.stdout)
 	assert.Empty(t, logout.stderr)
 	assert.Zero(t, broker.requests.Load())
 }
