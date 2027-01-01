@@ -12,8 +12,6 @@ import (
 
 	"github.com/bidirekt/cli/internal/components"
 	"github.com/bidirekt/cli/internal/features/validate_contract"
-	"github.com/bidirekt/cli/internal/reports"
-	restreports "github.com/bidirekt/cli/internal/reports/protocols/rest"
 	"github.com/jarcoal/httpmock"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -26,8 +24,6 @@ func TestValidateContractFolderCommand(t *testing.T) {
 		environment = "production"
 		endpoint    = brokerURL + "/api/contracts/validate"
 	)
-
-	restModules := []reports.Module{restreports.Module()}
 
 	t.Run("validates a folder with its subfolders and the files passed beside it as one request, each YAML file once, in path order", func(t *testing.T) {
 		httpClient := components.NewHTTPClient()
@@ -59,13 +55,10 @@ func TestValidateContractFolderCommand(t *testing.T) {
 					return nil, err
 				}
 				capturedBody = body
-				return httpmock.NewStringResponse(http.StatusOK, `{"message":"contract validated successfully","participant":"front","environment":"production","deployable":true,"results":{}}`), nil
+				return httpmock.NewStringResponse(http.StatusOK, `{"message":"contract validated successfully","participant":"front","environment":"production","deployable":true,"verdict":[{"name":"front"},{"plain":" local contract can be deployed to "},{"name":"production"}],"compared":[{"plain":"nothing deployed in "},{"name":"production"},{"plain":" to compare with"}],"results":{}}`), nil
 			})
 
-		command := validate_contract.NewValidateCommand(
-			validate_contract.NewValidateContractClient(httpClient),
-			restModules,
-		)
+		command := validate_contract.NewValidateCommand(validate_contract.NewValidateContractClient(httpClient))
 		var out, errOut bytes.Buffer
 		command.SetOut(&out)
 		command.SetErr(&errOut)
@@ -101,10 +94,7 @@ func TestValidateContractFolderCommand(t *testing.T) {
 		require.NoError(t, os.MkdirAll(contracts, 0o700))
 		require.NoError(t, os.WriteFile(filepath.Join(contracts, "README.md"), []byte("# contracts\n"), 0o600))
 
-		command := validate_contract.NewValidateCommand(
-			validate_contract.NewValidateContractClient(httpClient),
-			restModules,
-		)
+		command := validate_contract.NewValidateCommand(validate_contract.NewValidateContractClient(httpClient))
 		var out, errOut bytes.Buffer
 		command.SetOut(&out)
 		command.SetErr(&errOut)
@@ -113,7 +103,7 @@ func TestValidateContractFolderCommand(t *testing.T) {
 		err := command.Execute()
 
 		require.Error(t, err)
-		assert.Equal(t, `no contract files (.yaml, .yml, .json) in folder: "`+contracts+`"`, err.Error())
+		assert.Equal(t, `no contract files (.yaml, .yml, .json, .graphql, .graphqls, .gql) in folder: "`+contracts+`"`, err.Error())
 		assert.Zero(t, httpmock.GetTotalCallCount())
 		assert.Empty(t, out.String())
 		assert.Empty(t, errOut.String())

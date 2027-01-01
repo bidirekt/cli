@@ -687,9 +687,15 @@ func TestBrokerRequestsCarryTheVersionOfAReleaseBuildOnly(t *testing.T) {
 
 func TestUpgradeRequiredPrintsOnlyTheBrokerMessage(t *testing.T) {
 	const upgradeMessage = "bidirekt 0.0.9 doesn't work with this broker (0.3.0); upgrade bidirekt to 0.1.0 or later"
+	contract := filepath.Join(t.TempDir(), "contract.yaml")
+	require.NoError(t, os.WriteFile(contract, []byte("provides:\n  rest: {}\n"), 0o600))
 	commands := [][]string{
 		{"create-participant", "pets"},
+		{"create-environment", "production"},
 		{"list-participants"},
+		{"list-environments"},
+		{"publish", contract, "--participant", "pets", "--version", "v1"},
+		{"validate", contract},
 		{"can-i-deploy", "pets", "--version", "v1", "--environment", "production"},
 		{"record-deployment", "pets", "--version", "v1", "--environment", "production"},
 	}
@@ -715,6 +721,88 @@ func TestUpgradeRequiredPrintsOnlyTheBrokerMessage(t *testing.T) {
 
 			require.Error(t, execution.err)
 			assert.Equal(t, upgradeMessage+"\n", printed.String())
+			assert.Empty(t, execution.stdout)
+		})
+	}
+}
+
+func TestBrokerWithoutReportTextIsRefusedOnStderr(t *testing.T) {
+	const upgradeBroker = "this bidirekt needs a broker that sends the report text (0.14.0 or later); upgrade the broker\n"
+	const check = `{"message":"contract checked successfully","participant":"pets","version":"v1","environment":"production","deployable":true,"results":{}}`
+	const violations = `{"message":"contract validation failed","violations":[{"code":"schema.array_without_items","path":"schemas;Pets","source":"contract.yaml"}]}`
+	contract := filepath.Join(t.TempDir(), "contract.yaml")
+	require.NoError(t, os.WriteFile(contract, []byte("provides:\n  rest: {}\n"), 0o600))
+
+	for _, test := range []struct {
+		name   string
+		args   []string
+		status int
+		answer string
+		stdout string
+		stderr string
+	}{
+		{name: "can-i-deploy", args: []string{"can-i-deploy", "pets", "--version", "v1", "--environment", "production"}, status: http.StatusOK, answer: check, stderr: upgradeBroker},
+		{name: "validate with a participant", args: []string{"validate", contract, "--participant", "pets", "--environment", "production"}, status: http.StatusOK, answer: check, stderr: upgradeBroker},
+		{name: "validate with violations", args: []string{"validate", contract}, status: http.StatusBadRequest, answer: violations, stderr: upgradeBroker},
+		{name: "publish with violations", args: []string{"publish", contract, "--participant", "pets", "--version", "v1"}, status: http.StatusBadRequest, answer: violations, stderr: upgradeBroker},
+		{name: "validate without errors works", args: []string{"validate", contract}, status: http.StatusOK, answer: `{"message":"contract validated successfully"}`, stdout: "contract is valid; add --participant and --environment to compare it with what is deployed\n"},
+		{name: "publish without errors works", args: []string{"publish", contract, "--participant", "pets", "--version", "v1"}, status: http.StatusOK, answer: `{"message":"contract publish successful"}`, stdout: "pets contract publish successful\n"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			isolateEnvironment(t)
+			server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+				writer.WriteHeader(test.status)
+				_, _ = writer.Write([]byte(test.answer))
+			}))
+			t.Cleanup(server.Close)
+			t.Setenv("BIDIREKT_BROKER_URL", server.URL)
+			t.Setenv("BIDIREKT_API_KEY", "bdk_acme")
+
+			execution := executeRoot(t, components.New(), test.args...)
+			var printed bytes.Buffer
+			if execution.err != nil {
+				printError(&printed, execution.err)
+			}
+
+			assert.Equal(t, test.stderr != "", execution.err != nil)
+			assert.Equal(t, test.stderr, execution.stderr+printed.String())
+			assert.Equal(t, test.stdout, execution.stdout)
+		})
+	}
+}
+
+func TestAnswerThatIsNotJSONFailsNamingWhatCouldNotBeParsed(t *testing.T) {
+	contract := filepath.Join(t.TempDir(), "contract.yaml")
+	require.NoError(t, os.WriteFile(contract, []byte("provides:\n  rest: {}\n"), 0o600))
+
+	for _, test := range []struct {
+		args   []string
+		status int
+		parsed string
+	}{
+		{args: []string{"create-participant", "pets"}, status: http.StatusOK, parsed: "participant response"},
+		{args: []string{"create-environment", "production"}, status: http.StatusOK, parsed: "environment response"},
+		{args: []string{"list-participants"}, status: http.StatusOK, parsed: "participants response"},
+		{args: []string{"list-environments"}, status: http.StatusOK, parsed: "environments response"},
+		{args: []string{"publish", contract, "--participant", "pets", "--version", "v1"}, status: http.StatusOK, parsed: "contract response"},
+		{args: []string{"validate", contract}, status: http.StatusOK, parsed: "validate response"},
+		{args: []string{"can-i-deploy", "pets", "--version", "v1", "--environment", "production"}, status: http.StatusOK, parsed: "can-i-deploy response"},
+		{args: []string{"record-deployment", "pets", "--version", "v1", "--environment", "production"}, status: http.StatusOK, parsed: "deployment response"},
+		{args: []string{"list-participants"}, status: http.StatusUpgradeRequired, parsed: "upgrade required response"},
+	} {
+		t.Run(test.args[0]+" "+http.StatusText(test.status), func(t *testing.T) {
+			isolateEnvironment(t)
+			server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+				writer.WriteHeader(test.status)
+				_, _ = writer.Write([]byte("<html>proxy</html>"))
+			}))
+			t.Cleanup(server.Close)
+			t.Setenv("BIDIREKT_BROKER_URL", server.URL)
+			t.Setenv("BIDIREKT_API_KEY", "bdk_acme")
+
+			execution := executeRoot(t, components.New(), test.args...)
+
+			require.ErrorContains(t, execution.err, "cannot parse "+test.parsed)
 			assert.Empty(t, execution.stdout)
 		})
 	}

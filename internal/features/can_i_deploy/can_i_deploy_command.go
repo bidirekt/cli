@@ -11,7 +11,7 @@ import (
 
 const requestTimeout = 30 * time.Second
 
-func NewCanIDeployCommand(client *CanIDeployClient, modules []reports.Module) *cobra.Command {
+func NewCanIDeployCommand(client *CanIDeployClient) *cobra.Command {
 	commandHandler := func(command *cobra.Command, args []string) error {
 		command.SilenceUsage = true
 		command.SilenceErrors = true
@@ -42,9 +42,7 @@ func NewCanIDeployCommand(client *CanIDeployClient, modules []reports.Module) *c
 			return err
 		}
 
-		checkedSideLabel := participant + " " + version
-
-		return reports.WriteVerdict(command.OutOrStdout(), checkedSideLabel, participant, resp.Environment, resp.Deployable, resp.Results, modules)
+		return reports.WriteCheck(command.OutOrStdout(), resp.CheckReport)
 	}
 
 	command := &cobra.Command{

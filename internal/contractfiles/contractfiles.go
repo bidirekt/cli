@@ -12,21 +12,21 @@ import (
 
 const contractsFolderName = "contracts"
 
-var yamlFileExtensions = []string{".yaml", ".yml"}
+var extensions = []string{".yaml", ".yml", ".json", ".graphql", ".graphqls", ".gql"}
 
 type ContractFile struct {
 	Source  string `json:"source"`
 	Content string `json:"content"`
 }
 
-func FileTypesHelp(extensions []string) string {
+func FileTypesHelp() string {
 	return fmt.Sprintf("A contract file ends in one of %s. "+
 		"A folder must be named contracts, like contracts/ or api/contracts/, and every contract file inside it is read, subfolders included. "+
 		"With no argument, the contracts/ folder here is read.",
-		strings.Join(slices.Concat(yamlFileExtensions, extensions), ", "))
+		strings.Join(extensions, ", "))
 }
 
-func ToContractFiles(paths []string, extensions []string) ([]ContractFile, error) {
+func ToContractFiles(paths []string) ([]ContractFile, error) {
 	if len(paths) == 0 {
 		info, err := os.Stat(contractsFolderName)
 		if err != nil || !info.IsDir() {
@@ -36,7 +36,7 @@ func ToContractFiles(paths []string, extensions []string) ([]ContractFile, error
 		paths = []string{contractsFolderName}
 	}
 
-	filePaths, err := toContractFilePaths(paths, slices.Concat(yamlFileExtensions, extensions))
+	filePaths, err := toContractFilePaths(paths)
 	if err != nil {
 		return nil, err
 	}
@@ -58,12 +58,12 @@ func ToContractFiles(paths []string, extensions []string) ([]ContractFile, error
 	return contracts, nil
 }
 
-func toContractFilePaths(paths []string, extensions []string) ([]string, error) {
+func toContractFilePaths(paths []string) ([]string, error) {
 	var uniqueFilePaths []string
 	reachedCleanPaths := map[string]bool{}
 
 	for _, path := range paths {
-		filePaths, err := pathToContractFilePaths(path, extensions)
+		filePaths, err := pathToContractFilePaths(path)
 		if err != nil {
 			return nil, err
 		}
@@ -84,17 +84,17 @@ func toContractFilePaths(paths []string, extensions []string) ([]string, error) 
 	return uniqueFilePaths, nil
 }
 
-func pathToContractFilePaths(path string, extensions []string) ([]string, error) {
+func pathToContractFilePaths(path string) ([]string, error) {
 	info, err := os.Stat(path)
 	if err == nil && info.IsDir() {
 		if err := requireContractsFolder(path); err != nil {
 			return nil, err
 		}
 
-		return folderToContractFilePaths(path, extensions)
+		return folderToContractFilePaths(path)
 	}
 
-	if !isContractFile(path, extensions) {
+	if !isContractFile(path) {
 		if errors.Is(err, fs.ErrNotExist) {
 			return nil, fmt.Errorf("contract file or folder not found: %q", path)
 		}
@@ -126,7 +126,7 @@ func requireContractsFolder(folder string) error {
 	return fmt.Errorf("%s/ is not the contracts folder: pass its files by name, or move them to contracts/", cleanFolder)
 }
 
-func folderToContractFilePaths(folder string, extensions []string) ([]string, error) {
+func folderToContractFilePaths(folder string) ([]string, error) {
 	var filePaths []string
 
 	err := fs.WalkDir(os.DirFS(folder), ".", func(pathInFolder string, entry fs.DirEntry, err error) error {
@@ -134,7 +134,7 @@ func folderToContractFilePaths(folder string, extensions []string) ([]string, er
 			return err
 		}
 
-		if !entry.IsDir() && isContractFile(pathInFolder, extensions) {
+		if !entry.IsDir() && isContractFile(pathInFolder) {
 			filePaths = append(filePaths, filepath.Join(folder, filepath.FromSlash(pathInFolder)))
 		}
 
@@ -151,6 +151,6 @@ func folderToContractFilePaths(folder string, extensions []string) ([]string, er
 	return filePaths, nil
 }
 
-func isContractFile(path string, extensions []string) bool {
+func isContractFile(path string) bool {
 	return slices.Contains(extensions, strings.ToLower(filepath.Ext(path)))
 }

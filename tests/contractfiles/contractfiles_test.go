@@ -11,7 +11,7 @@ import (
 )
 
 func TestToContractFiles(t *testing.T) {
-	t.Run("a folder is read with its subfolders, only its .yaml and .yml files, in path order", func(t *testing.T) {
+	t.Run("a folder is read with its subfolders, only its contract files, in path order", func(t *testing.T) {
 		t.Chdir(t.TempDir())
 		writeFiles(t, map[string]string{
 			"contracts/schemas.yaml":   "# schemas\n",
@@ -21,7 +21,7 @@ func TestToContractFiles(t *testing.T) {
 			"contracts/README.md":      "# contracts\n",
 		})
 
-		files, err := contractfiles.ToContractFiles([]string{"contracts"}, nil)
+		files, err := contractfiles.ToContractFiles([]string{"contracts"})
 
 		require.NoError(t, err)
 		assert.Equal(t, []contractfiles.ContractFile{
@@ -35,7 +35,7 @@ func TestToContractFiles(t *testing.T) {
 		t.Chdir(t.TempDir())
 		writeFiles(t, map[string]string{"contracts/rest/pets.yaml": "# pets\n"})
 
-		files, err := contractfiles.ToContractFiles([]string{"./contracts/"}, nil)
+		files, err := contractfiles.ToContractFiles([]string{"./contracts/"})
 
 		require.NoError(t, err)
 		assert.Equal(t, []contractfiles.ContractFile{
@@ -50,7 +50,7 @@ func TestToContractFiles(t *testing.T) {
 			"src/schema.yaml":          "# not in the contracts folder\n",
 		})
 
-		files, err := contractfiles.ToContractFiles(nil, nil)
+		files, err := contractfiles.ToContractFiles(nil)
 
 		require.NoError(t, err)
 		assert.Equal(t, []contractfiles.ContractFile{
@@ -66,7 +66,7 @@ func TestToContractFiles(t *testing.T) {
 			"app/contracts/pets.yaml":       "# app pets\n",
 		})
 
-		files, err := contractfiles.ToContractFiles([]string{"api/contracts"}, nil)
+		files, err := contractfiles.ToContractFiles([]string{"api/contracts"})
 
 		require.NoError(t, err)
 		assert.Equal(t, []contractfiles.ContractFile{
@@ -80,7 +80,7 @@ func TestToContractFiles(t *testing.T) {
 		writeFiles(t, map[string]string{"contracts/rest/pets.yaml": "# pets\n"})
 		t.Chdir("contracts")
 
-		files, err := contractfiles.ToContractFiles([]string{"."}, nil)
+		files, err := contractfiles.ToContractFiles([]string{"."})
 
 		require.NoError(t, err)
 		assert.Equal(t, []contractfiles.ContractFile{
@@ -93,7 +93,7 @@ func TestToContractFiles(t *testing.T) {
 		writeFiles(t, map[string]string{"contracts/rest/pets.yaml": "# pets\n"})
 		t.Chdir("contracts/rest")
 
-		files, err := contractfiles.ToContractFiles([]string{".."}, nil)
+		files, err := contractfiles.ToContractFiles([]string{".."})
 
 		require.NoError(t, err)
 		assert.Equal(t, []contractfiles.ContractFile{
@@ -108,7 +108,7 @@ func TestToContractFiles(t *testing.T) {
 			"src/schema.graphql":   "type Query { pet(id: ID!): Pet }\n",
 		})
 
-		files, err := contractfiles.ToContractFiles([]string{"contracts/", "src/schema.graphql"}, []string{".graphql"})
+		files, err := contractfiles.ToContractFiles([]string{"contracts/", "src/schema.graphql"})
 
 		require.NoError(t, err)
 		assert.Equal(t, []contractfiles.ContractFile{
@@ -122,7 +122,7 @@ func TestToContractFiles(t *testing.T) {
 		writeFiles(t, map[string]string{"shared/contracts/rest/pets.yaml": "# pets\n"})
 		require.NoError(t, os.Symlink("shared/contracts", "contracts"))
 
-		files, err := contractfiles.ToContractFiles([]string{"contracts"}, nil)
+		files, err := contractfiles.ToContractFiles([]string{"contracts"})
 
 		require.NoError(t, err)
 		assert.Equal(t, []contractfiles.ContractFile{
@@ -138,7 +138,7 @@ func TestToContractFiles(t *testing.T) {
 			"api.yml":             "# api\n",
 		})
 
-		files, err := contractfiles.ToContractFiles([]string{"zoo.yaml", "contracts", "./api.yml"}, nil)
+		files, err := contractfiles.ToContractFiles([]string{"zoo.yaml", "contracts", "./api.yml"})
 
 		require.NoError(t, err)
 		assert.Equal(t, []contractfiles.ContractFile{
@@ -148,37 +148,19 @@ func TestToContractFiles(t *testing.T) {
 		}, files)
 	})
 
-	t.Run("the extensions a module adds are read beside the .yaml and .yml files, in a folder or passed directly", func(t *testing.T) {
-		t.Chdir(t.TempDir())
-		writeFiles(t, map[string]string{
-			"contracts/pets.yaml":        "# pets\n",
-			"contracts/topics/pets.csv":  "# pet topics\n",
-			"contracts/topics/notes.txt": "not a contract\n",
-			"orders.CSV":                 "# order topics\n",
-		})
-
-		files, err := contractfiles.ToContractFiles([]string{"contracts", "orders.CSV"}, []string{".csv"})
-
-		require.NoError(t, err)
-		assert.Equal(t, []contractfiles.ContractFile{
-			{Source: "contracts/pets.yaml", Content: "# pets\n"},
-			{Source: "contracts/topics/pets.csv", Content: "# pet topics\n"},
-			{Source: "orders.CSV", Content: "# order topics\n"},
-		}, files)
-	})
-
-	t.Run("GraphQL schema files are read beside the YAML files, in a folder or passed directly", func(t *testing.T) {
+	t.Run("JSON and GraphQL files are read beside the YAML files, in a folder or passed directly, whatever the case of the extension", func(t *testing.T) {
 		t.Chdir(t.TempDir())
 		writeFiles(t, map[string]string{
 			"contracts/graph.yaml":            "provides:\n  graphql:\n    graph: petstore_graph\n",
 			"contracts/graph/schema.graphqls": "type Query { pet(id: ID!): Pet }\n",
 			"contracts/graph/pet.graphql":     "type Pet { name: String! }\n",
 			"contracts/graph/owner.gql":       "type Owner { name: String! }\n",
-			"reviews.graphql":                 "type Review { stars: Int! }\n",
+			"contracts/openapi.json":          "{}\n",
+			"reviews.GraphQL":                 "type Review { stars: Int! }\n",
 			"orders.gql":                      "type Order { total: Float! }\n",
 		})
 
-		files, err := contractfiles.ToContractFiles([]string{"contracts", "reviews.graphql", "orders.gql"}, []string{".graphql", ".graphqls", ".gql"})
+		files, err := contractfiles.ToContractFiles([]string{"contracts", "reviews.GraphQL", "orders.gql"})
 
 		require.NoError(t, err)
 		assert.Equal(t, []contractfiles.ContractFile{
@@ -186,8 +168,9 @@ func TestToContractFiles(t *testing.T) {
 			{Source: "contracts/graph/owner.gql", Content: "type Owner { name: String! }\n"},
 			{Source: "contracts/graph/pet.graphql", Content: "type Pet { name: String! }\n"},
 			{Source: "contracts/graph/schema.graphqls", Content: "type Query { pet(id: ID!): Pet }\n"},
+			{Source: "contracts/openapi.json", Content: "{}\n"},
 			{Source: "orders.gql", Content: "type Order { total: Float! }\n"},
-			{Source: "reviews.graphql", Content: "type Review { stars: Int! }\n"},
+			{Source: "reviews.GraphQL", Content: "type Review { stars: Int! }\n"},
 		}, files)
 	})
 }
@@ -218,7 +201,7 @@ func TestToContractFilesReadsAFileReachedTwiceOnce(t *testing.T) {
 			t.Chdir(t.TempDir())
 			writeFiles(t, map[string]string{"contracts/rest/pets.yaml": "# pets\n"})
 
-			files, err := contractfiles.ToContractFiles(test.paths, nil)
+			files, err := contractfiles.ToContractFiles(test.paths)
 
 			require.NoError(t, err)
 			assert.Equal(t, []contractfiles.ContractFile{
@@ -233,9 +216,9 @@ func TestToContractFilesFails(t *testing.T) {
 		t.Chdir(t.TempDir())
 		require.NoError(t, os.MkdirAll("contracts/rest", 0o700))
 
-		files, err := contractfiles.ToContractFiles([]string{"./contracts"}, nil)
+		files, err := contractfiles.ToContractFiles([]string{"./contracts"})
 
-		require.EqualError(t, err, `no contract files (.yaml, .yml) in folder: "./contracts"`)
+		require.EqualError(t, err, `no contract files (.yaml, .yml, .json, .graphql, .graphqls, .gql) in folder: "./contracts"`)
 		assert.Nil(t, files)
 	})
 
@@ -243,7 +226,7 @@ func TestToContractFilesFails(t *testing.T) {
 		t.Chdir(t.TempDir())
 		writeFiles(t, map[string]string{"api/contracts/pets.yaml": "# pets\n"})
 
-		files, err := contractfiles.ToContractFiles(nil, nil)
+		files, err := contractfiles.ToContractFiles(nil)
 
 		require.EqualError(t, err, "no contract files given and no contracts/ folder here")
 		assert.Nil(t, files)
@@ -253,7 +236,7 @@ func TestToContractFilesFails(t *testing.T) {
 		t.Chdir(t.TempDir())
 		writeFiles(t, map[string]string{"contracts": "# not a folder\n"})
 
-		files, err := contractfiles.ToContractFiles(nil, nil)
+		files, err := contractfiles.ToContractFiles(nil)
 
 		require.EqualError(t, err, "no contract files given and no contracts/ folder here")
 		assert.Nil(t, files)
@@ -266,7 +249,7 @@ func TestToContractFilesFails(t *testing.T) {
 			"graphql/schema.graphql": "type Query { pet(id: ID!): Pet }\n",
 		})
 
-		files, err := contractfiles.ToContractFiles([]string{"contracts", "./graphql/"}, []string{".graphql"})
+		files, err := contractfiles.ToContractFiles([]string{"contracts", "./graphql/"})
 
 		require.EqualError(t, err, "graphql/ is not the contracts folder: pass its files by name, or move them to contracts/")
 		assert.Nil(t, files)
@@ -276,7 +259,7 @@ func TestToContractFilesFails(t *testing.T) {
 		t.Chdir(t.TempDir())
 		writeFiles(t, map[string]string{"api/contracts/rest/pets.yaml": "# pets\n"})
 
-		files, err := contractfiles.ToContractFiles([]string{"./api/contracts/rest"}, nil)
+		files, err := contractfiles.ToContractFiles([]string{"./api/contracts/rest"})
 
 		require.EqualError(t, err, "api/contracts/rest/ is inside the contracts folder: pass api/contracts/ instead")
 		assert.Nil(t, files)
@@ -287,7 +270,7 @@ func TestToContractFilesFails(t *testing.T) {
 		writeFiles(t, map[string]string{"contracts/rest/pets.yaml": "# pets\n"})
 		t.Chdir("contracts/rest")
 
-		files, err := contractfiles.ToContractFiles([]string{"."}, nil)
+		files, err := contractfiles.ToContractFiles([]string{"."})
 
 		require.EqualError(t, err, "./ is not the contracts folder: pass its files by name, or move them to contracts/")
 		assert.Nil(t, files)
@@ -297,7 +280,7 @@ func TestToContractFilesFails(t *testing.T) {
 		t.Chdir(t.TempDir())
 		writeFiles(t, map[string]string{"contracts/README.md": "# contracts\n"})
 
-		files, err := contractfiles.ToContractFiles([]string{"contracts"}, []string{".json", ".graphql", ".graphqls", ".gql"})
+		files, err := contractfiles.ToContractFiles([]string{"contracts"})
 
 		require.EqualError(t, err, `no contract files (.yaml, .yml, .json, .graphql, .graphqls, .gql) in folder: "contracts"`)
 		assert.Nil(t, files)
@@ -307,20 +290,20 @@ func TestToContractFilesFails(t *testing.T) {
 		t.Chdir(t.TempDir())
 		writeFiles(t, map[string]string{"contracts/spa/pets.yaml": "# pets\n"})
 
-		files, err := contractfiles.ToContractFiles([]string{"contracts/sap"}, nil)
+		files, err := contractfiles.ToContractFiles([]string{"contracts/sap"})
 
 		require.EqualError(t, err, `contract file or folder not found: "contracts/sap"`)
 		assert.Nil(t, files)
 	})
 
-	t.Run("a file passed directly still needs a .yaml or .yml extension", func(t *testing.T) {
+	t.Run("a file passed directly still needs a contract file extension", func(t *testing.T) {
 		t.Chdir(t.TempDir())
 		writeFiles(t, map[string]string{
 			"contracts/pets.yaml": "# pets\n",
 			"notes.txt":           "not a contract\n",
 		})
 
-		files, err := contractfiles.ToContractFiles([]string{"contracts", "notes.txt"}, nil)
+		files, err := contractfiles.ToContractFiles([]string{"contracts", "notes.txt"})
 
 		require.EqualError(t, err, `unsupported contract file extension: "notes.txt"`)
 		assert.Nil(t, files)

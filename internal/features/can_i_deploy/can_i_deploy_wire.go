@@ -9,8 +9,6 @@ type CanIDeployRequestBody struct {
 }
 
 type CanIDeployResponseBody struct {
-	Message     string                              `json:"message"`
-	Deployable  bool                                `json:"deployable"`
-	Environment string                              `json:"environment"`
-	Results     map[string]reports.CanIDeployResult `json:"results"`
+	Message string `json:"message"`
+	reports.CheckReport
 }

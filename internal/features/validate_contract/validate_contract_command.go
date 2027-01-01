@@ -13,17 +13,12 @@ import (
 
 const requestTimeout = 30 * time.Second
 
-func NewValidateCommand(validateContractClient *ValidateContractClient, modules []reports.Module) *cobra.Command {
-	var extensions []string
-	for _, module := range modules {
-		extensions = append(extensions, module.Extensions...)
-	}
-
+func NewValidateCommand(validateContractClient *ValidateContractClient) *cobra.Command {
 	commandHandler := func(command *cobra.Command, args []string) error {
 		command.SilenceUsage = true
 		command.SilenceErrors = true
 
-		contracts, err := contractfiles.ToContractFiles(args, extensions)
+		contracts, err := contractfiles.ToContractFiles(args)
 		if err != nil {
 			return err
 		}
@@ -49,7 +44,7 @@ func NewValidateCommand(validateContractClient *ValidateContractClient, modules 
 
 		response, err := validateContractClient.ValidateContract(ctx, requestBody)
 		if err != nil {
-			return reports.WriteValidationFailed(command.ErrOrStderr(), err, modules)
+			return reports.WriteValidationFailed(command.ErrOrStderr(), err)
 		}
 
 		if participant == "" {
@@ -58,15 +53,13 @@ func NewValidateCommand(validateContractClient *ValidateContractClient, modules 
 			return err
 		}
 
-		checkedSideLabel := participant + " local contract"
-
-		return reports.WriteVerdict(command.OutOrStdout(), checkedSideLabel, participant, response.Environment, response.Deployable, response.Results, modules)
+		return reports.WriteCheck(command.OutOrStdout(), response.CheckReport)
 	}
 
 	command := &cobra.Command{
 		Use:   "validate [contracts folder or file...]",
 		Short: "Validate contract files, and compare them with an environment, without publishing them",
-		Long:  "Validate contract files, from the contracts/ folder when none is given, and compare them with an environment, without publishing them.\n\n" + contractfiles.FileTypesHelp(extensions),
+		Long:  "Validate contract files, from the contracts/ folder when none is given, and compare them with an environment, without publishing them.\n\n" + contractfiles.FileTypesHelp(),
 		Args:  rejectEmptyFlags("participant", "environment"),
 		RunE:  commandHandler,
 	}

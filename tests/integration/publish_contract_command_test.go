@@ -13,8 +13,6 @@ import (
 	"github.com/bidirekt/cli/internal/components"
 	"github.com/bidirekt/cli/internal/features/publish_contract"
 	"github.com/bidirekt/cli/internal/reports"
-	graphqlreports "github.com/bidirekt/cli/internal/reports/protocols/graphql"
-	restreports "github.com/bidirekt/cli/internal/reports/protocols/rest"
 	"github.com/jarcoal/httpmock"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -27,8 +25,6 @@ func TestPublishContractCommand(t *testing.T) {
 		version     = "v1"
 		endpoint    = brokerURL + "/api/contracts"
 	)
-
-	restModules := []reports.Module{restreports.Module()}
 
 	expectedBody := func(t *testing.T, fragments ...[2]string) string {
 		t.Helper()
@@ -69,10 +65,7 @@ func TestPublishContractCommand(t *testing.T) {
 				return httpmock.NewStringResponse(http.StatusOK, `{"message":"contract publish successful"}`), nil
 			})
 
-		command := publish_contract.NewPublishCommand(
-			publish_contract.NewPublishContractClient(httpClient),
-			restModules,
-		)
+		command := publish_contract.NewPublishCommand(publish_contract.NewPublishContractClient(httpClient))
 		var out, errOut bytes.Buffer
 		command.SetOut(&out)
 		command.SetErr(&errOut)
@@ -116,10 +109,7 @@ func TestPublishContractCommand(t *testing.T) {
 				return httpmock.NewStringResponse(http.StatusOK, `{"message":"contract publish successful"}`), nil
 			})
 
-		command := publish_contract.NewPublishCommand(
-			publish_contract.NewPublishContractClient(httpClient),
-			restModules,
-		)
+		command := publish_contract.NewPublishCommand(publish_contract.NewPublishContractClient(httpClient))
 		var out, errOut bytes.Buffer
 		command.SetOut(&out)
 		command.SetErr(&errOut)
@@ -136,7 +126,7 @@ func TestPublishContractCommand(t *testing.T) {
 		), string(capturedBody))
 	})
 
-	t.Run("publishes the GraphQL schema files of the GraphQL module beside the YAML files, content verbatim", func(t *testing.T) {
+	t.Run("publishes the GraphQL schema files beside the YAML files, content verbatim", func(t *testing.T) {
 		httpClient := components.NewHTTPClient()
 		httpClient.UseBroker(brokerURL, "")
 		httpmock.ActivateNonDefault(httpClient.StdClient())
@@ -166,10 +156,7 @@ func TestPublishContractCommand(t *testing.T) {
 				return httpmock.NewStringResponse(http.StatusOK, `{"message":"contract publish successful"}`), nil
 			})
 
-		command := publish_contract.NewPublishCommand(
-			publish_contract.NewPublishContractClient(httpClient),
-			[]reports.Module{restreports.Module(), graphqlreports.Module()},
-		)
+		command := publish_contract.NewPublishCommand(publish_contract.NewPublishContractClient(httpClient))
 		var out, errOut bytes.Buffer
 		command.SetOut(&out)
 		command.SetErr(&errOut)
@@ -199,10 +186,7 @@ func TestPublishContractCommand(t *testing.T) {
 		require.NoError(t, os.WriteFile(contract, []byte("provides:\n  rest: {}\n"), 0o600))
 		require.NoError(t, os.WriteFile(notes, []byte("not a contract"), 0o600))
 
-		command := publish_contract.NewPublishCommand(
-			publish_contract.NewPublishContractClient(httpClient),
-			restModules,
-		)
+		command := publish_contract.NewPublishCommand(publish_contract.NewPublishContractClient(httpClient))
 		var out, errOut bytes.Buffer
 		command.SetOut(&out)
 		command.SetErr(&errOut)
@@ -244,10 +228,7 @@ func TestPublishContractCommand(t *testing.T) {
 					return httpmock.NewStringResponse(http.StatusOK, `{"message":"contract publish successful"}`), nil
 				})
 
-			command := publish_contract.NewPublishCommand(
-				publish_contract.NewPublishContractClient(httpClient),
-				restModules,
-			)
+			command := publish_contract.NewPublishCommand(publish_contract.NewPublishContractClient(httpClient))
 			var out, errOut bytes.Buffer
 			command.SetOut(&out)
 			command.SetErr(&errOut)
@@ -285,10 +266,7 @@ func TestPublishContractCommand(t *testing.T) {
 				return httpmock.NewStringResponse(http.StatusOK, `{"message":"contract publish successful"}`), nil
 			})
 
-		command := publish_contract.NewPublishCommand(
-			publish_contract.NewPublishContractClient(httpClient),
-			restModules,
-		)
+		command := publish_contract.NewPublishCommand(publish_contract.NewPublishContractClient(httpClient))
 		var out, errOut bytes.Buffer
 		command.SetOut(&out)
 		command.SetErr(&errOut)
@@ -322,13 +300,10 @@ func TestPublishContractCommand(t *testing.T) {
 					return nil, err
 				}
 				capturedBody = body
-				return httpmock.NewStringResponse(http.StatusBadRequest, `{"message":"contract validation failed","violations":[{"code":"file.unrecognized","path":"","source":"`+contract+`","details":{"expected":["openapi: 3.x"]}}]}`), nil
+				return httpmock.NewStringResponse(http.StatusBadRequest, `{"message":"contract validation failed","violations":[{"code":"file.unrecognized","path":"","source":"`+contract+`","details":{"expected":["openapi: 3.x"]},"text":[{"plain":"not a contract file: expected contract: bidirekt or one of openapi: 3.x"}]}]}`), nil
 			})
 
-		command := publish_contract.NewPublishCommand(
-			publish_contract.NewPublishContractClient(httpClient),
-			restModules,
-		)
+		command := publish_contract.NewPublishCommand(publish_contract.NewPublishContractClient(httpClient))
 		var out, errOut bytes.Buffer
 		command.SetOut(&out)
 		command.SetErr(&errOut)
@@ -356,10 +331,7 @@ func TestPublishContractCommand(t *testing.T) {
 		missing := filepath.Join(directory, "missing.yaml")
 		require.NoError(t, os.WriteFile(contract, []byte("provides:\n  rest: {}\n"), 0o600))
 
-		command := publish_contract.NewPublishCommand(
-			publish_contract.NewPublishContractClient(httpClient),
-			restModules,
-		)
+		command := publish_contract.NewPublishCommand(publish_contract.NewPublishContractClient(httpClient))
 		var out, errOut bytes.Buffer
 		command.SetOut(&out)
 		command.SetErr(&errOut)
@@ -382,12 +354,9 @@ func TestPublishContractCommand(t *testing.T) {
 		require.NoError(t, os.WriteFile(file, []byte("provides:\n  rest: {}\n"), 0o600))
 
 		httpmock.RegisterResponder(http.MethodPost, endpoint,
-			httpmock.NewStringResponder(http.StatusBadRequest, `{"message":"contract validation failed","violations":[{"code":"schema.unresolved_ref","path":"schemas;Invoice;properties;payment","source":"billing.yaml","details":{"schema":"Payment","property":"Invoice.payment"}},{"code":"schema.unresolved_name","path":"provides;rest;/pets;get;responses;200","source":"pets.yaml","details":{"schema":"Pets","resource":"provides GET /pets 200"}}]}`))
+			httpmock.NewStringResponder(http.StatusBadRequest, `{"message":"contract validation failed","violations":[{"code":"schema.unresolved_ref","path":"schemas;Invoice;properties;payment","source":"billing.yaml","details":{"schema":"Payment","property":"Invoice.payment"},"text":[{"plain":"unresolved ref "},{"code":"\"Payment\""},{"plain":" in Invoice.payment"}]},{"code":"schema.unresolved_name","path":"provides;rest;/pets;get;responses;200","source":"pets.yaml","details":{"schema":"Pets","resource":"provides GET /pets 200"},"text":[{"plain":"unresolved schema "},{"code":"\"Pets\""},{"plain":" referenced by provides GET /pets 200"}]}]}`))
 
-		command := publish_contract.NewPublishCommand(
-			publish_contract.NewPublishContractClient(httpClient),
-			restModules,
-		)
+		command := publish_contract.NewPublishCommand(publish_contract.NewPublishContractClient(httpClient))
 		var out, errOut bytes.Buffer
 		command.SetOut(&out)
 		command.SetErr(&errOut)
@@ -403,37 +372,7 @@ func TestPublishContractCommand(t *testing.T) {
 		assert.Empty(t, out.String())
 	})
 
-	t.Run("validation failure with null details renders the violation", func(t *testing.T) {
-		httpClient := components.NewHTTPClient()
-		httpClient.UseBroker(brokerURL, "")
-		httpmock.ActivateNonDefault(httpClient.StdClient())
-		defer httpmock.DeactivateAndReset()
-
-		file := filepath.Join(t.TempDir(), "contract.yaml")
-		require.NoError(t, os.WriteFile(file, []byte("provides:\n  rest: {}\n"), 0o600))
-
-		httpmock.RegisterResponder(http.MethodPost, endpoint,
-			httpmock.NewStringResponder(http.StatusBadRequest, `{"message":"contract validation failed","violations":[{"code":"schema.array_without_items","path":"schemas;Pets","source":"api.yaml","details":null}]}`))
-
-		command := publish_contract.NewPublishCommand(
-			publish_contract.NewPublishContractClient(httpClient),
-			restModules,
-		)
-		var out, errOut bytes.Buffer
-		command.SetOut(&out)
-		command.SetErr(&errOut)
-		command.SetArgs([]string{file, "--participant", participant, "--version", version})
-
-		err := command.Execute()
-
-		require.ErrorIs(t, err, reports.ErrSilent)
-		assert.Equal(t, "contract validation failed\n"+
-			"  - api.yaml: array schema without items at schemas Pets\n",
-			errOut.String())
-		assert.Empty(t, out.String())
-	})
-
-	t.Run("validation failure with a ref cycle names the schemas of the cycle", func(t *testing.T) {
+	t.Run("violations of a broker that sends no report text are refused, printing nothing", func(t *testing.T) {
 		httpClient := components.NewHTTPClient()
 		httpClient.UseBroker(brokerURL, "")
 		httpmock.ActivateNonDefault(httpClient.StdClient())
@@ -445,10 +384,7 @@ func TestPublishContractCommand(t *testing.T) {
 		httpmock.RegisterResponder(http.MethodPost, endpoint,
 			httpmock.NewStringResponder(http.StatusBadRequest, `{"message":"contract validation failed","violations":[{"code":"schema.ref_cycle","path":"schemas;A","source":"petstore_web.yaml","details":{"schemas":["A","B"]}}]}`))
 
-		command := publish_contract.NewPublishCommand(
-			publish_contract.NewPublishContractClient(httpClient),
-			restModules,
-		)
+		command := publish_contract.NewPublishCommand(publish_contract.NewPublishContractClient(httpClient))
 		var out, errOut bytes.Buffer
 		command.SetOut(&out)
 		command.SetErr(&errOut)
@@ -456,41 +392,10 @@ func TestPublishContractCommand(t *testing.T) {
 
 		err := command.Execute()
 
-		require.ErrorIs(t, err, reports.ErrSilent)
-		assert.Equal(t, "contract validation failed\n"+
-			"  - petstore_web.yaml: schema \"A\" only refers to itself through ref (A → B → A): give one of them a type\n",
-			errOut.String())
+		require.EqualError(t, err, "this bidirekt needs a broker that sends the report text (0.14.0 or later); upgrade the broker")
+		assert.NotErrorIs(t, err, reports.ErrSilent)
 		assert.Empty(t, out.String())
-	})
-
-	t.Run("unknown violation code falls back to the code with its details", func(t *testing.T) {
-		httpClient := components.NewHTTPClient()
-		httpClient.UseBroker(brokerURL, "")
-		httpmock.ActivateNonDefault(httpClient.StdClient())
-		defer httpmock.DeactivateAndReset()
-
-		file := filepath.Join(t.TempDir(), "contract.yaml")
-		require.NoError(t, os.WriteFile(file, []byte("provides:\n  rest: {}\n"), 0o600))
-
-		httpmock.RegisterResponder(http.MethodPost, endpoint,
-			httpmock.NewStringResponder(http.StatusBadRequest, `{"message":"contract validation failed","violations":[{"code":"something.new","path":"provides;rest;/pets","source":"api.yaml","details":{"hint":"x"}}]}`))
-
-		command := publish_contract.NewPublishCommand(
-			publish_contract.NewPublishContractClient(httpClient),
-			restModules,
-		)
-		var out, errOut bytes.Buffer
-		command.SetOut(&out)
-		command.SetErr(&errOut)
-		command.SetArgs([]string{file, "--participant", participant, "--version", version})
-
-		err := command.Execute()
-
-		require.ErrorIs(t, err, reports.ErrSilent)
-		assert.Equal(t, "contract validation failed\n"+
-			"  - api.yaml: something.new at provides rest /pets (hint: x)\n",
-			errOut.String())
-		assert.Empty(t, out.String())
+		assert.Empty(t, errOut.String())
 	})
 
 	t.Run("unknown participant suggests creating it with create-participant", func(t *testing.T) {
@@ -505,10 +410,7 @@ func TestPublishContractCommand(t *testing.T) {
 		httpmock.RegisterResponder(http.MethodPost, endpoint,
 			httpmock.NewStringResponder(http.StatusNotFound, `{"message":"contract participant not found"}`))
 
-		command := publish_contract.NewPublishCommand(
-			publish_contract.NewPublishContractClient(httpClient),
-			restModules,
-		)
+		command := publish_contract.NewPublishCommand(publish_contract.NewPublishContractClient(httpClient))
 		var out, errOut bytes.Buffer
 		command.SetOut(&out)
 		command.SetErr(&errOut)
@@ -535,10 +437,7 @@ func TestPublishContractCommand(t *testing.T) {
 		httpmock.RegisterResponder(http.MethodPost, endpoint,
 			httpmock.NewStringResponder(http.StatusConflict, `{"message":"contract version already exists with different content"}`))
 
-		command := publish_contract.NewPublishCommand(
-			publish_contract.NewPublishContractClient(httpClient),
-			restModules,
-		)
+		command := publish_contract.NewPublishCommand(publish_contract.NewPublishContractClient(httpClient))
 		var out, errOut bytes.Buffer
 		command.SetOut(&out)
 		command.SetErr(&errOut)
@@ -562,10 +461,7 @@ func TestPublishContractCommand(t *testing.T) {
 		file := filepath.Join(t.TempDir(), "contract.yaml")
 		require.NoError(t, os.WriteFile(file, []byte(`{}`), 0o600))
 
-		command := publish_contract.NewPublishCommand(
-			publish_contract.NewPublishContractClient(httpClient),
-			restModules,
-		)
+		command := publish_contract.NewPublishCommand(publish_contract.NewPublishContractClient(httpClient))
 		var out, errOut bytes.Buffer
 		command.SetOut(&out)
 		command.SetErr(&errOut)

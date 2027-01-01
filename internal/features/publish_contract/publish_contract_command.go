@@ -13,17 +13,12 @@ import (
 
 const requestTimeout = 30 * time.Second
 
-func NewPublishCommand(publishContractClient *PublishContractClient, modules []reports.Module) *cobra.Command {
-	var extensions []string
-	for _, module := range modules {
-		extensions = append(extensions, module.Extensions...)
-	}
-
+func NewPublishCommand(publishContractClient *PublishContractClient) *cobra.Command {
 	commandHandler := func(command *cobra.Command, args []string) error {
 		command.SilenceUsage = true
 		command.SilenceErrors = true
 
-		contracts, err := contractfiles.ToContractFiles(args, extensions)
+		contracts, err := contractfiles.ToContractFiles(args)
 		if err != nil {
 			return err
 		}
@@ -49,7 +44,7 @@ func NewPublishCommand(publishContractClient *PublishContractClient, modules []r
 
 		message, err := publishContractClient.PublishContract(ctx, requestBody)
 		if err != nil {
-			return reports.WriteValidationFailed(command.ErrOrStderr(), err, modules)
+			return reports.WriteValidationFailed(command.ErrOrStderr(), err)
 		}
 
 		writer := command.OutOrStdout()
@@ -64,7 +59,7 @@ func NewPublishCommand(publishContractClient *PublishContractClient, modules []r
 	command := &cobra.Command{
 		Use:   "publish [contracts folder or file...]",
 		Short: "Publish contract files to the broker, from the contracts/ folder when none is given",
-		Long:  "Publish contract files to the broker, from the contracts/ folder when none is given.\n\n" + contractfiles.FileTypesHelp(extensions),
+		Long:  "Publish contract files to the broker, from the contracts/ folder when none is given.\n\n" + contractfiles.FileTypesHelp(),
 		RunE:  commandHandler,
 	}
 

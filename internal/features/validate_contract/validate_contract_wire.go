@@ -14,10 +14,7 @@ type ValidateContractRequestBody struct {
 }
 
 type ValidateContractResponseBody struct {
-	Message     string                              `json:"message"`
-	Participant string                              `json:"participant"`
-	Environment string                              `json:"environment"`
-	Deployable  bool                                `json:"deployable"`
-	Results     map[string]reports.CanIDeployResult `json:"results"`
-	Violations  []reports.Violation                 `json:"violations"`
+	Message    string              `json:"message"`
+	Violations []reports.Violation `json:"violations"`
+	reports.CheckReport
 }

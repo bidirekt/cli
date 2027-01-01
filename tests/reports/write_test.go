@@ -2,10 +2,8 @@ package reports_test
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
-	"fmt"
-	"strings"
+	"io"
 	"testing"
 
 	"github.com/bidirekt/cli/internal/reports"
@@ -15,11 +13,11 @@ import (
 
 func TestWriteValidationFailedPrintsTheReportAndSilencesTheError(t *testing.T) {
 	validationFailed := &reports.ValidationFailedError{Message: "contract validation failed", Violations: []reports.Violation{
-		{Code: "schema.array_without_items", Path: "schemas;Pets", Source: "api.yaml"},
+		{Source: "api.yaml", Text: reports.Phrase{{Plain: "array schema without items at schemas Pets"}}},
 	}}
 	var errWriter bytes.Buffer
 
-	err := reports.WriteValidationFailed(&errWriter, validationFailed, nil)
+	err := reports.WriteValidationFailed(&errWriter, validationFailed)
 
 	require.ErrorIs(t, err, reports.ErrSilent)
 	assert.Equal(t, `contract validation failed
@@ -31,19 +29,33 @@ func TestWriteValidationFailedReturnsAnyOtherErrorAsIs(t *testing.T) {
 	participantNotFound := errors.New("cannot validate contract on broker: participant not found")
 	var errWriter bytes.Buffer
 
-	err := reports.WriteValidationFailed(&errWriter, participantNotFound, nil)
+	err := reports.WriteValidationFailed(&errWriter, participantNotFound)
 
 	assert.Same(t, participantNotFound, err)
 	assert.Empty(t, errWriter.String())
 }
 
-func TestWriteVerdictPrintsTheDeployableReport(t *testing.T) {
-	results := map[string]reports.CanIDeployResult{
-		"petstore_api": {Deployable: true},
-	}
+func TestWriteValidationFailedRefusesAViolationWithoutTextBeforePrintingAnything(t *testing.T) {
+	validationFailed := &reports.ValidationFailedError{Message: "contract validation failed", Violations: []reports.Violation{
+		{Source: "api.yaml", Text: reports.Phrase{{Plain: "array schema without items at schemas Pets"}}},
+		{Source: "store.yaml"},
+	}}
+	var errWriter bytes.Buffer
+
+	err := reports.WriteValidationFailed(&errWriter, validationFailed)
+
+	require.ErrorIs(t, err, reports.ErrBrokerWithoutReportText)
+	assert.Empty(t, errWriter.String())
+}
+
+func TestWriteCheckPrintsTheDeployableReport(t *testing.T) {
 	var writer bytes.Buffer
 
-	err := reports.WriteVerdict(&writer, "petstore_web 3.0.0", "petstore_web", "production", true, results, []reports.Module{{Report: rawTreeProtocol{}}})
+	err := reports.WriteCheck(&writer, reports.CheckReport{
+		Deployable: true,
+		Verdict:    reports.Phrase{{Name: "petstore_web"}, {Plain: " 3.0.0 can be deployed to "}, {Name: "production"}},
+		Compared:   reports.Phrase{{Plain: "compared with: "}, {Name: "petstore_api"}},
+	})
 
 	require.NoError(t, err)
 	assert.Equal(t, `petstore_web 3.0.0 can be deployed to production
@@ -51,71 +63,47 @@ compared with: petstore_api
 `, writer.String())
 }
 
-func TestWriteVerdictPrintsTheReportAndSilencesTheError(t *testing.T) {
-	results := map[string]reports.CanIDeployResult{
-		"petstore_reviews": {
-			Deployable: false,
-			Trees: map[string]json.RawMessage{
-				"topics": json.RawMessage(`{"review_events":[{"reason":"topic_not_found","role":"consumer"}]}`),
-			},
-		},
-	}
+func TestWriteCheckPrintsTheReportAndSilencesTheError(t *testing.T) {
 	var writer bytes.Buffer
 
-	err := reports.WriteVerdict(&writer, "petstore_web 2.0.0", "petstore_web", "production", false, results, []reports.Module{{Report: rawTreeProtocol{}}})
+	err := reports.WriteCheck(&writer, reports.CheckReport{
+		Verdict: reports.Phrase{{Name: "petstore_web"}, {Plain: " 2.0.0 cannot be deployed to "}, {Name: "production"}},
+		Results: map[string]reports.CounterpartReport{"petstore_reviews": {
+			Header:    reports.Phrase{{Name: "petstore_reviews"}},
+			Resources: []reports.Resource{{Title: reports.Phrase{{Code: "GET /reviews"}}, Lines: []reports.BreakLine{{Text: reports.Phrase{{Plain: "some_future_reason"}}}}}},
+		}},
+	})
 
 	require.ErrorIs(t, err, reports.ErrSilent)
 	assert.Equal(t, `petstore_web 2.0.0 cannot be deployed to production
 
 petstore_reviews:
-  topics of petstore_reviews, checked for petstore_web in production: {"review_events":[{"reason":"topic_not_found","role":"consumer"}]}
+  GET /reviews
+    - some_future_reason
 `, writer.String())
 }
 
-func TestWriteVerdictRefusesATreeNoModuleReportsBeforePrintingAnything(t *testing.T) {
-	for _, test := range []struct {
-		name       string
-		deployable bool
-		modules    []reports.Module
-	}{
-		{name: "a breaking counterpart, without any module", deployable: false},
-		{name: "a deployable counterpart, beside the module of another tree", deployable: true, modules: []reports.Module{{Report: rawTreeProtocol{}}}},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			results := map[string]reports.CanIDeployResult{
-				"petstore_api": {
-					Deployable: test.deployable,
-					Trees: map[string]json.RawMessage{
-						"endpoints": json.RawMessage(`{"/pets":{"get":{"200":[{"reason":"provider_resource_not_found","role":"consumer"}]}}}`),
-					},
-				},
-			}
-			var writer bytes.Buffer
+func TestWriteCheckRefusesACheckWithoutVerdictBeforePrintingAnything(t *testing.T) {
+	for _, deployable := range []bool{true, false} {
+		var writer bytes.Buffer
 
-			err := reports.WriteVerdict(&writer, "petstore_web 2.0.0", "petstore_web", "production", test.deployable, results, test.modules)
+		err := reports.WriteCheck(&writer, reports.CheckReport{Deployable: deployable})
 
-			require.EqualError(t, err, "the broker reported protocol endpoints, which this bidirekt doesn't know; update bidirekt")
-			assert.NotErrorIs(t, err, reports.ErrSilent)
-			assert.Empty(t, writer.String())
-		})
+		require.EqualError(t, err, "this bidirekt needs a broker that sends the report text (0.14.0 or later); upgrade the broker")
+		assert.Empty(t, writer.String())
 	}
 }
 
-type rawTreeProtocol struct{}
+type closedWriter struct{}
 
-func (this rawTreeProtocol) ReportKey() string {
-	return "topics"
+func (this closedWriter) Write([]byte) (int, error) {
+	return 0, io.ErrClosedPipe
 }
 
-func (this rawTreeProtocol) WriteTree(report *strings.Builder, counterpart reports.Counterpart, tree json.RawMessage) error {
-	_, err := fmt.Fprintf(report, "  topics of %s, checked for %s in %s: %s\n", counterpart.Name, counterpart.CheckedParticipant, counterpart.Environment, tree)
-	return err
-}
+func TestReportsThatCannotBeWrittenReturnTheWriteError(t *testing.T) {
+	verdict := reports.Phrase{{Plain: "a verdict"}}
 
-func (this rawTreeProtocol) ViolationLine(reports.Violation) (headline, explanation string, known bool) {
-	return "", "", false
-}
-
-func (this rawTreeProtocol) SchemaKeys() map[string][]string {
-	return nil
+	assert.ErrorIs(t, reports.WriteCheck(closedWriter{}, reports.CheckReport{Deployable: true, Verdict: verdict}), io.ErrClosedPipe)
+	assert.ErrorIs(t, reports.WriteCheck(closedWriter{}, reports.CheckReport{Verdict: verdict}), io.ErrClosedPipe)
+	assert.ErrorIs(t, reports.WriteValidationFailed(closedWriter{}, &reports.ValidationFailedError{Message: "contract validation failed"}), io.ErrClosedPipe)
 }
