@@ -12,8 +12,6 @@ import (
 
 	"github.com/bidirekt/cli/internal/components"
 	"github.com/bidirekt/cli/internal/features/publish_contract"
-	"github.com/bidirekt/cli/internal/reports"
-	restreports "github.com/bidirekt/cli/internal/reports/protocols/rest"
 	"github.com/jarcoal/httpmock"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -26,8 +24,6 @@ func TestPublishContractFolderCommand(t *testing.T) {
 		version     = "v1"
 		endpoint    = brokerURL + "/api/contracts"
 	)
-
-	restModules := []reports.Module{restreports.Module()}
 
 	t.Run("publishes a folder with its subfolders and the files passed beside it as one request, each YAML file once, in path order", func(t *testing.T) {
 		httpClient := components.NewHTTPClient()
@@ -62,10 +58,7 @@ func TestPublishContractFolderCommand(t *testing.T) {
 				return httpmock.NewStringResponse(http.StatusOK, `{"message":"contract publish successful"}`), nil
 			})
 
-		command := publish_contract.NewPublishCommand(
-			publish_contract.NewPublishContractClient(httpClient),
-			restModules,
-		)
+		command := publish_contract.NewPublishCommand(publish_contract.NewPublishContractClient(httpClient))
 		var out, errOut bytes.Buffer
 		command.SetOut(&out)
 		command.SetErr(&errOut)
@@ -101,10 +94,7 @@ func TestPublishContractFolderCommand(t *testing.T) {
 		require.NoError(t, os.MkdirAll(contracts, 0o700))
 		require.NoError(t, os.WriteFile(filepath.Join(contracts, "README.md"), []byte("# contracts\n"), 0o600))
 
-		command := publish_contract.NewPublishCommand(
-			publish_contract.NewPublishContractClient(httpClient),
-			restModules,
-		)
+		command := publish_contract.NewPublishCommand(publish_contract.NewPublishContractClient(httpClient))
 		var out, errOut bytes.Buffer
 		command.SetOut(&out)
 		command.SetErr(&errOut)
@@ -113,7 +103,7 @@ func TestPublishContractFolderCommand(t *testing.T) {
 		err := command.Execute()
 
 		require.Error(t, err)
-		assert.Equal(t, `no contract files (.yaml, .yml, .json) in folder: "`+contracts+`"`, err.Error())
+		assert.Equal(t, `no contract files (.yaml, .yml, .json, .graphql, .graphqls, .gql) in folder: "`+contracts+`"`, err.Error())
 		assert.Zero(t, httpmock.GetTotalCallCount())
 		assert.Empty(t, out.String())
 		assert.Empty(t, errOut.String())

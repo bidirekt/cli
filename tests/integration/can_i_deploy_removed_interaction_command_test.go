@@ -8,7 +8,6 @@ import (
 	"github.com/bidirekt/cli/internal/components"
 	"github.com/bidirekt/cli/internal/features/can_i_deploy"
 	"github.com/bidirekt/cli/internal/reports"
-	restreports "github.com/bidirekt/cli/internal/reports/protocols/rest"
 	"github.com/jarcoal/httpmock"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -23,9 +22,7 @@ func TestCanIDeployCommandRemovedInteractionStillConsumed(t *testing.T) {
 		endpoint    = brokerURL + "/api/can-i-deploy"
 	)
 
-	restModules := []reports.Module{restreports.Module()}
-
-	runCanIDeploy := func(t *testing.T, endpoints string) (string, string, error) {
+	runCanIDeploy := func(t *testing.T, resources string) (string, string, error) {
 		t.Helper()
 
 		httpClient := components.NewHTTPClient()
@@ -34,26 +31,19 @@ func TestCanIDeployCommandRemovedInteractionStillConsumed(t *testing.T) {
 		t.Cleanup(httpmock.DeactivateAndReset)
 
 		responseBody := `{
-		  "message": "contract checked successfully",
-		  "participant": "petstore_api",
-		  "version": "2.0.0",
-		  "environment": "production",
-		  "deployable": false,
-		  "results": {
-		    "petstore_web": {
-		      "deployable": false,
-		      "participantVersion": "1.0.0",
-		      "endpoints": ` + endpoints + `
-		    }
-		  }
-		}`
+  "message": "contract checked successfully",
+  "participant": "petstore_api",
+  "version": "2.0.0",
+  "environment": "production",
+  "deployable": false,
+  "verdict": [{ "name": "petstore_api" }, { "plain": " 2.0.0 cannot be deployed to " }, { "name": "production" }],
+  "compared": [],
+  "results": { "petstore_web": { "deployable": false, "participantVersion": "1.0.0", "header": [{ "name": "petstore_web" }, { "plain": " (1.0.0, deployed)" }], "resources": ` + resources + `, "fields": [] } }
+}`
 		httpmock.RegisterResponder(http.MethodPost, endpoint,
 			httpmock.NewStringResponder(http.StatusOK, responseBody))
 
-		command := can_i_deploy.NewCanIDeployCommand(
-			can_i_deploy.NewCanIDeployClient(httpClient),
-			restModules,
-		)
+		command := can_i_deploy.NewCanIDeployCommand(can_i_deploy.NewCanIDeployClient(httpClient))
 		var out, errOut bytes.Buffer
 		command.SetOut(&out)
 		command.SetErr(&errOut)
@@ -65,15 +55,37 @@ func TestCanIDeployCommandRemovedInteractionStillConsumed(t *testing.T) {
 	}
 
 	t.Run("a response status the provider no longer answers names the statuses it answers now", func(t *testing.T) {
-		out, errOut, err := runCanIDeploy(t, `{
-		  "/pets/*": {
-		    "delete": {
-		      "200": [
-		        { "reason": "provider_resource_interaction_removed_but_still_consumed", "role": "provider", "details": { "providerStatuses": "204, 404" } }
-		      ]
-		    }
-		  }
-		}`)
+		out, errOut, err := runCanIDeploy(t, `[
+  {
+    "resource": { "protocol": "rest", "method": "DELETE", "path": "/pets/*" },
+    "title": [{ "code": "DELETE /pets/*" }],
+    "lines": [],
+    "interactions": [
+      {
+        "interaction": "response 200",
+        "lines": [
+          {
+            "text": [
+              { "name": "petstore_api" },
+              { "plain": " now answers " },
+              { "code": "DELETE /pets/*" },
+              { "plain": " only with 204 or 404, but " },
+              { "name": "petstore_web" },
+              { "plain": " still reads response 200" }
+            ],
+            "causes": [],
+            "fixes": [
+              { "participant": "petstore_api", "beingDeployed": true, "action": "keep answering 200 until petstore_web stops reading it" },
+              { "participant": "petstore_web", "beingDeployed": false, "action": "read response 204 or 404" }
+            ],
+            "graph": null,
+            "breaks": [{ "reason": "provider_resource_interaction_removed_but_still_consumed", "role": "provider" }]
+          }
+        ]
+      }
+    ]
+  }
+]`)
 
 		require.ErrorIs(t, err, reports.ErrSilent)
 		assert.Equal(t, `petstore_api 2.0.0 cannot be deployed to production
@@ -89,15 +101,30 @@ petstore_web (1.0.0, deployed):
 	})
 
 	t.Run("a response status on a method left without responses says the provider no longer answers it", func(t *testing.T) {
-		out, errOut, err := runCanIDeploy(t, `{
-		  "/pets/*": {
-		    "delete": {
-		      "200": [
-		        { "reason": "provider_resource_interaction_removed_but_still_consumed", "role": "provider" }
-		      ]
-		    }
-		  }
-		}`)
+		out, errOut, err := runCanIDeploy(t, `[
+  {
+    "resource": { "protocol": "rest", "method": "DELETE", "path": "/pets/*" },
+    "title": [{ "code": "DELETE /pets/*" }],
+    "lines": [],
+    "interactions": [
+      {
+        "interaction": "response 200",
+        "lines": [
+          {
+            "text": [{ "name": "petstore_api" }, { "plain": " no longer answers " }, { "code": "DELETE /pets/*" }, { "plain": ", but " }, { "name": "petstore_web" }, { "plain": " still reads response 200" }],
+            "causes": [],
+            "fixes": [
+              { "participant": "petstore_api", "beingDeployed": true, "action": "keep answering 200 until petstore_web stops reading it" },
+              { "participant": "petstore_web", "beingDeployed": false, "action": "stop reading it" }
+            ],
+            "graph": null,
+            "breaks": [{ "reason": "provider_resource_interaction_removed_but_still_consumed", "role": "provider" }]
+          }
+        ]
+      }
+    ]
+  }
+]`)
 
 		require.ErrorIs(t, err, reports.ErrSilent)
 		assert.Equal(t, `petstore_api 2.0.0 cannot be deployed to production
@@ -113,15 +140,30 @@ petstore_web (1.0.0, deployed):
 	})
 
 	t.Run("a dropped request body says the consumer still sends it", func(t *testing.T) {
-		out, errOut, err := runCanIDeploy(t, `{
-		  "/pets": {
-		    "post": {
-		      "request": [
-		        { "reason": "provider_resource_interaction_removed_but_still_consumed", "role": "provider" }
-		      ]
-		    }
-		  }
-		}`)
+		out, errOut, err := runCanIDeploy(t, `[
+  {
+    "resource": { "protocol": "rest", "method": "POST", "path": "/pets" },
+    "title": [{ "code": "POST /pets" }],
+    "lines": [],
+    "interactions": [
+      {
+        "interaction": "request",
+        "lines": [
+          {
+            "text": [{ "name": "petstore_api" }, { "plain": " dropped the request body of " }, { "code": "POST /pets" }, { "plain": ", but " }, { "name": "petstore_web" }, { "plain": " still sends it" }],
+            "causes": [],
+            "fixes": [
+              { "participant": "petstore_api", "beingDeployed": true, "action": "keep accepting it until petstore_web stops sending it" },
+              { "participant": "petstore_web", "beingDeployed": false, "action": "stop sending it" }
+            ],
+            "graph": null,
+            "breaks": [{ "reason": "provider_resource_interaction_removed_but_still_consumed", "role": "provider" }]
+          }
+        ]
+      }
+    ]
+  }
+]`)
 
 		require.ErrorIs(t, err, reports.ErrSilent)
 		assert.Equal(t, `petstore_api 2.0.0 cannot be deployed to production
